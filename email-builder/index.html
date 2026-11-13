@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Email Builder – WPS</title>
+<style>
+  :root { --ink:#111827; --mute:#6b7280; --line:#e5e7eb; --bg:#f3f4f6; --acc:#1f2937; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:16px 18px; transition:background .3s; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:1180px; margin:0 auto; padding:14px; display:grid; grid-template-columns: 420px 1fr; gap:16px; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background:#fff; border-radius:12px; padding:14px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--mute); margin:0 0 10px; }
+  .step { display:inline-flex; width:22px; height:22px; border-radius:50%; background:var(--acc); color:#fff; font-size:12px; align-items:center; justify-content:center; margin-right:6px; }
+  label.f { display:block; font-size:12px; color:var(--mute); margin:8px 0 4px; }
+  select, input[type=text], textarea { width:100%; font-size:16px; padding:10px; border:1px solid #d1d5db; border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { min-height:90px; font-family:inherit; }
+  .row3 { display:grid; grid-template-columns: 90px 1fr 1fr; gap:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid #d1d5db; background:#fff; border-radius:999px; padding:8px 12px; font-size:14px; cursor:pointer; user-select:none; }
+  .chip small { color:var(--mute); margin-left:4px; }
+  .chip.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .chip.on small { color:#fff; opacity:.8; }
+  .chip.off { opacity:.4; pointer-events:none; }
+  .note { font-size:12px; color:var(--mute); margin-top:8px; line-height:1.4; }
+  .warn { color:#b45309; }
+  .brandblock { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  .brandblock h3 { font-size:15px; margin:0 0 6px; display:flex; justify-content:space-between; }
+  .brandblock h3 span { font-weight:normal; font-size:12px; color:var(--mute); }
+  .item { display:flex; gap:10px; align-items:center; padding:6px 0; border-bottom:1px dashed var(--line); font-size:13px; }
+  .item img { width:44px; height:44px; object-fit:contain; background:#fff; border:1px solid var(--line); border-radius:6px; }
+  .item input { width:20px; height:20px; flex:none; }
+  .item .t { flex:1; line-height:1.3; }
+  .item .t b { display:block; font-size:13px; }
+  .item .t em { font-style:normal; color:var(--mute); font-size:11px; }
+  .tag { display:inline-block; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; background:#e5e7eb; color:#374151; margin-left:4px; }
+  .tag.new { background:var(--acc); color:#fff; }
+  .more { background:none; border:0; color:var(--acc); font-weight:bold; font-size:13px; padding:8px 0; cursor:pointer; }
+  .toggles { display:flex; flex-wrap:wrap; gap:14px; font-size:14px; }
+  .toggles label { display:flex; gap:6px; align-items:center; }
+  .toggles input { width:20px; height:20px; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .btn { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:12px 16px; font-size:15px; font-weight:bold; cursor:pointer; }
+  .btn.sec { background:#fff; color:var(--acc); border:2px solid var(--acc); }
+  #msg { font-size:13px; color:#065f46; }
+  .subj { font-size:14px; background:#f9fafb; border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:10px; }
+  #preview { background:#fff; border-radius:12px; overflow-x:auto; }
+  .empty { text-align:center; color:var(--mute); padding:60px 20px; font-size:15px; }
+  .stamp { font-size:11px; color:var(--mute); text-align:center; padding:10px; }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <h1>Customer Email Builder</h1>
+  <p>Pick a bike, choose up to 5 brands, and copy a ready-to-send email for the dealer.</p>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <h2><span class="step">1</span>Bike</h2>
+      <div class="row3">
+        <div><label class="f">Year</label><select id="year"></select></div>
+        <div><label class="f">Make</label><select id="make" disabled></select></div>
+        <div><label class="f">Model</label><select id="model" disabled></select></div>
+      </div>
+      <div id="bikeNote" class="note"></div>
+    </div>
+
+    <div class="panel" id="brandPanel" hidden>
+      <h2><span class="step">2</span>Brands <span id="brandCount" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div class="chips" id="brands"></div>
+      <div class="note">Up to 5 brands. Only brands with parts that fit this bike are shown.</div>
+    </div>
+
+    <div class="panel" id="itemPanel" hidden>
+      <h2><span class="step">3</span>Parts in the email</h2>
+      <div class="toggles">
+        <label><input type="checkbox" id="stockOnly" checked> In stock only</label>
+        <label><input type="checkbox" id="showPrice"> Show prices</label>
+      </div>
+      <div id="items"></div>
+      <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change.</div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="step">4</span>Dealer info</h2>
+      <label class="f">Dealer name</label><input type="text" id="dName" placeholder="[DEALER NAME]">
+      <label class="f">Phone</label><input type="text" id="dPhone" placeholder="[DEALER PHONE]">
+      <label class="f">Address</label><input type="text" id="dAddr" placeholder="[ADDRESS]">
+      <label class="f">Intro message</label><textarea id="intro"></textarea>
+      <div class="note">Dealer info is remembered on this device. Leave blank to keep the [PLACEHOLDERS] for the dealer to fill in.</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Send</h2>
+      <div class="actions">
+        <button class="btn" id="copyHtml">Copy email HTML</button>
+        <button class="btn sec" id="copySubj">Copy subject</button>
+        <span id="msg"></span>
+      </div>
+      <div class="subj"><b>Subject:</b> <span id="subjText">—</span></div>
+    </div>
+    <div id="preview"><div class="empty">Choose a year, make and model to start.</div></div>
+    <div class="stamp" id="stamp"></div>
+  </section>
+</main>
+
+<script>
+const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "Suzuki":"#d4a400", "KTM":"#e8650e",
+  "Husqvarna":"#3d8fd1", "Gas-Gas":"#e0474c", "Gas Gas":"#e0474c" };
+const DEFAULT_COLOR = "#1f2937";
+const MAX_BRANDS = 5, DEFAULT_PER_BRAND = 4;
+const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Everything here is available now. Pick it up at our parts counter, or we can ship it right to your door if that's easier. Call us for pricing or to place an order.";
+
+let VEH = [], META = {}, makeCache = {};
+let state = { vid:null, bike:null, items:[], brands:[], picked:new Set(), expanded:new Set() };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+
+function titleCase(s){
+  return s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase())
+    .replace(/\b(Kaw|Yam|Hon|Suz|Ktm|Hus|Ss|Cf|Oem|Mx|Atv|Utv|Abs|Led|Hd)\b/gi, m => m.toUpperCase())
+    .replace(/\b(\d+)t\b/gi, "$1T");
+}
+const BRAND_NAMES = { "PSR":"PSR", "NGK":"NGK", "EBC":"EBC", "FMF":"FMF", "DRC":"DRC", "IMS":"IMS", "TBR":"TBR", "KFI":"KFI",
+  "K&N":"K&N", "RFX":"RFX", "GBRAKES":"GBrakes", "PROX":"ProX", "HARDDRIVE":"HardDrive", "STOMPGRIP":"StompGrip",
+  "HIFLOFILTRO":"HiFloFiltro", "HOTBODIES":"Hotbodies", "WORKS":"Works Connection", "TWIN AIR":"Twin Air" };
+function brandName(b){ return BRAND_NAMES[b] || titleCase(b); }
+function itemTitle(it){
+  const p = (it.p || "").trim();
+  const n = titleCase(it.n);
+  if (!p) return n;
+  // Product name is usually cleaner; add the variant detail from the item name when it adds something.
+  const pt = titleCase(p);
+  if (n.toLowerCase().includes(p.toLowerCase())) return n;
+  return pt + " – " + n;
+}
+
+async function init(){
+  const [v, m] = await Promise.all([fetch("data/vehicles.json").then(r=>r.json()), fetch("data/meta.json").then(r=>r.json())]);
+  VEH = v; META = m;
+  $("stamp").textContent = "WPS data as of " + META.updated + " · " + META.brands.length + " brands";
+  const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
+  $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
+  const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), intro: store.get("eb_intro") };
+  for (const k of ["dName","dPhone","dAddr"]) if (saved[k]) $(k).value = saved[k];
+  $("intro").value = saved.intro || DEFAULT_INTRO;
+}
+
+$("year").onchange = () => {
+  const y = +$("year").value; resetBike();
+  const makes = [...new Set(VEH.filter(x=>x[1]===y).map(x=>x[2]))].sort();
+  $("make").innerHTML = '<option value="">Make</option>' + makes.map(m=>`<option>${esc(m)}</option>`).join("");
+  $("make").disabled = !y; $("model").disabled = true; $("model").innerHTML = "";
+};
+$("make").onchange = () => {
+  const y = +$("year").value, mk = $("make").value; resetBike();
+  const models = VEH.filter(x=>x[1]===y && x[2]===mk).sort((a,b)=>a[3].localeCompare(b[3]));
+  $("model").innerHTML = '<option value="">Model</option>' + models.map(x=>`<option value="${x[0]}">${esc(x[3])}</option>`).join("");
+  $("model").disabled = !mk;
+  setAccent(mk);
+};
+$("model").onchange = async () => {
+  const vid = +$("model").value; if (!vid) { resetBike(); return; }
+  const v = VEH.find(x=>x[0]===vid);
+  state.vid = vid; state.bike = { year:v[1], make:v[2], model:v[3] };
+  $("bikeNote").textContent = "Loading parts…";
+  const file = META.makeFiles[v[2]];
+  if (!makeCache[v[2]]) makeCache[v[2]] = await fetch("data/m/" + file).then(r=>r.json());
+  const all = makeCache[v[2]];
+  state.items = all.filter(it => it.v.includes(vid));
+  const counts = {};
+  for (const it of state.items) counts[it.b] = (counts[it.b]||0) + 1;
+  state.brands = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  state.picked = new Set(); state.expanded = new Set(); state.sel = new Set();
+  $("bikeNote").textContent = state.items.length + " parts from " + state.brands.length + " brands fit this bike.";
+  renderBrands(); renderItems(); render();
+};
+
+function resetBike(){
+  state.vid = null; state.items = []; state.brands = []; state.picked = new Set(); state.sel = new Set();
+  $("brandPanel").hidden = true; $("itemPanel").hidden = true; $("bikeNote").textContent = "";
+  render();
+}
+function setAccent(make){
+  const c = COLORS[make] || DEFAULT_COLOR;
+  document.documentElement.style.setProperty("--acc", c);
+}
+function bikeName(){ const b = state.bike; return b ? `${b.year} ${b.make} ${b.model}` : ""; }
+
+function renderBrands(){
+  $("brandPanel").hidden = !state.vid;
+  const full = state.picked.size >= MAX_BRANDS;
+  $("brands").innerHTML = state.brands.map(([b,n]) => {
+    const on = state.picked.has(b);
+    return `<div class="chip ${on?"on":""} ${(!on&&full)?"off":""}" data-b="${esc(b)}">${esc(brandName(b))}<small>${n}</small></div>`;
+  }).join("") || '<div class="note">No parts from these brands are listed for this bike.</div>';
+  $("brandCount").textContent = `(${state.picked.size} of ${MAX_BRANDS})`;
+  $("brands").querySelectorAll(".chip").forEach(el => el.onclick = () => {
+    const b = el.dataset.b;
+    if (state.picked.has(b)) { state.picked.delete(b); for (const it of state.items) if (it.b===b) state.sel.delete(it.s); }
+    else if (state.picked.size < MAX_BRANDS) { state.picked.add(b); autoSelect(b); }
+    renderBrands(); renderItems(); render();
+  });
+}
+
+function ranked(b){
+  const stockOnly = $("stockOnly").checked;
+  return state.items.filter(it => it.b===b && (!stockOnly || it.q>0))
+    .sort((x,y) => (y.st==="NEW") - (x.st==="NEW") || (y.qi>0) - (x.qi>0) || y.q - x.q || parseFloat(y.lp) - parseFloat(x.lp));
+}
+function autoSelect(b){
+  // Pick variety: one item per product family first.
+  const seen = new Set(); let n = 0;
+  for (const it of ranked(b)) { if (n>=DEFAULT_PER_BRAND) break; const fam = it.p || it.n; if (seen.has(fam)) continue; seen.add(fam); state.sel.add(it.s); n++; }
+}
+
+function renderItems(){
+  $("itemPanel").hidden = state.picked.size === 0;
+  let h = "";
+  for (const b of state.picked) {
+    const list = ranked(b);
+    const showAll = state.expanded.has(b);
+    const vis = showAll ? list : list.slice(0, 12);
+    const nsel = list.filter(it=>state.sel.has(it.s)).length;
+    h += `<div class="brandblock"><h3>${esc(brandName(b))} <span>${nsel} picked · ${list.length} available</span></h3>`;
+    h += vis.map(it => `<label class="item"><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":""}>
+      ${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy">`:"<span style='width:44px'></span>"}
+      <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)} · $${esc(it.lp)}${it.q>0?" · in stock":" · out of stock"}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
+    if (list.length > 12) h += `<button class="more" data-b="${esc(b)}">${showAll?"Show fewer":"Show all "+list.length}</button>`;
+    if (!list.length) h += `<div class="note">Nothing in stock right now. Turn off "In stock only" to see everything.</div>`;
+    h += `</div>`;
+  }
+  $("items").innerHTML = h;
+  $("items").querySelectorAll("input[data-s]").forEach(el => el.onchange = () => { el.checked ? state.sel.add(el.dataset.s) : state.sel.delete(el.dataset.s); renderItems(); render(); });
+  $("items").querySelectorAll(".more").forEach(el => el.onclick = () => { const b = el.dataset.b; state.expanded.has(b)?state.expanded.delete(b):state.expanded.add(b); renderItems(); });
+}
+$("stockOnly").onchange = () => { renderItems(); render(); };
+$("showPrice").onchange = render;
+for (const k of ["dName","dPhone","dAddr","intro"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+
+function subject(){
+  if (!state.bike) return "—";
+  const bs = [...state.picked].map(brandName);
+  const list = bs.length > 2 ? bs.slice(0,-1).join(", ") + " & " + bs.slice(-1) : bs.join(" & ");
+  return (list ? list + " parts" : "New parts") + ` for your ${state.bike.year} ${state.bike.model}, available now`;
+}
+
+function buildEmail(){
+  if (!state.bike || !state.sel.size) return "";
+  const C = COLORS[state.bike.make] || DEFAULT_COLOR, DARK = "#111827", F = "font-family:Arial,Helvetica,sans-serif;";
+  const showPrice = $("showPrice").checked;
+  const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
+  const intro = esc(($("intro").value.trim() || DEFAULT_INTRO).replaceAll("[BIKE]", bikeName()));
+  const card = it => `<td width="50%" valign="top" style="padding:8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;background:#ffffff;">
+<tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:180px;max-width:100%;height:auto;border:0;">`:""}</td></tr>
+<tr><td style="padding:6px 14px 14px;${F}">
+<div style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:3px 7px;border-radius:4px;">${it.st==="NEW"?"NEW · ":""}FITS YOUR ${esc(String(state.bike.year))}</div>
+<div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
+${showPrice?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
+<div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>
+</td></tr></table></td>`;
+  let body = "";
+  for (const b of state.picked) {
+    const list = ranked(b).filter(it => state.sel.has(it.s));
+    if (!list.length) continue;
+    let rows = "";
+    for (let i=0;i<list.length;i+=2) rows += "<tr>" + card(list[i]) + (list[i+1]?card(list[i+1]):'<td width="50%"></td>') + "</tr>";
+    body += `<tr><td style="padding:18px 28px 0;${F}"><div style="font-size:20px;font-weight:bold;color:${DARK};border-left:5px solid ${C};padding-left:10px;">${esc(brandName(b))}</div></td></tr>
+<tr><td style="padding:6px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`;
+  }
+  const brandLine = [...state.picked].map(brandName).join(" · ");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+<tr><td style="background:${C};padding:26px 28px;${F}color:#ffffff;">
+<div style="font-size:12px;letter-spacing:2px;opacity:.85;">${dn}</div>
+<div style="font-size:26px;font-weight:bold;margin-top:6px;line-height:1.2;">Upgrades for your ${esc(bikeName())}</div>
+<div style="font-size:14px;margin-top:6px;opacity:.9;">${esc(brandLine)}${brandLine?", ":""}available now.</div>
+</td></tr>
+<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">Hi [First Name],<br><br>${intro}</td></tr>
+${body}
+<tr><td align="center" style="padding:26px 28px;">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};border-radius:8px;padding:14px 28px;${F}font-size:16px;font-weight:bold;color:#ffffff;">Call ${dp} ${showPrice?"to order":"for pricing"}</td></tr></table>
+<div style="${F}font-size:13px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
+</td></tr>
+<tr><td style="background:#f9fafb;padding:18px 28px;${F}font-size:11px;color:#9ca3af;line-height:1.5;">
+${dn} · ${da} · ${dp}<br>${showPrice?"Prices shown are MSRP and may change. ":""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
+</td></tr></table></td></tr></table>`;
+}
+
+function render(){
+  $("subjText").textContent = subject();
+  const html = buildEmail();
+  $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 5 brands to build the email." : "Choose a year, make and model to start."}</div>`;
+}
+function flash(t){ $("msg").textContent = t; setTimeout(()=>$("msg").textContent="", 2500); }
+async function copy(text, ok){
+  try { await navigator.clipboard.writeText(text); flash(ok); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); flash(ok); } catch(_) { flash("Copy didn't work here"); }
+    ta.remove();
+  }
+}
+$("copyHtml").onclick = () => {
+  const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
+  copy('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(subject()) + '</title></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
+};
+$("copySubj").onclick = () => { if (state.bike) copy(subject(), "Subject copied"); };
+init();
+</script>
+</body>
+</html>

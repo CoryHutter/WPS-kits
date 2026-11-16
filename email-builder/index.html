@@ -105,10 +105,12 @@
     <div class="panel">
       <h2>Send</h2>
       <div class="actions">
-        <button class="btn" id="copyHtml">Copy email HTML</button>
+        <button class="btn" id="copyRich">Copy email</button>
+        <button class="btn sec" id="copyHtml">Copy HTML code</button>
         <button class="btn sec" id="copySubj">Copy subject</button>
         <span id="msg"></span>
       </div>
+      <div class="note"><b>Copy email</b> pastes the finished email, photos and all, into Mail, Gmail or Outlook. <b>Copy HTML code</b> is for email programs like Mailchimp or Constant Contact.</div>
       <div class="subj"><b>Subject:</b> <span id="subjText">—</span></div>
     </div>
     <div id="preview"><div class="empty">Choose a year, make and model to start.</div></div>
@@ -328,6 +330,20 @@ async function copy(text, ok){
 $("copyHtml").onclick = () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
   copy('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(subject()) + '</title></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
+};
+$("copyRich").onclick = async () => {
+  const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
+  const plain = $("preview").innerText;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }) })]);
+    flash("Email copied. Paste it into a new message.");
+  } catch (e) {
+    // Fallback: select the rendered preview and copy it as formatted content.
+    const r = document.createRange(); r.selectNodeContents($("preview"));
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    try { document.execCommand("copy"); flash("Email copied. Paste it into a new message."); } catch (_) { flash("Copy didn't work here"); }
+    sel.removeAllRanges();
+  }
 };
 $("copySubj").onclick = () => { if (state.bike) copy(subject(), "Subject copied"); };
 init();

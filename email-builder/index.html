@@ -91,7 +91,12 @@
       <label class="f">Dealer name</label><input type="text" id="dName" placeholder="[DEALER NAME]">
       <label class="f">Phone</label><input type="text" id="dPhone" placeholder="[DEALER PHONE]">
       <label class="f">Address</label><input type="text" id="dAddr" placeholder="[ADDRESS]">
-      <label class="f">Intro message</label><textarea id="intro"></textarea>
+      <div class="toggles" style="margin-top:12px;"><label><input type="checkbox" id="useGreet" checked> Include greeting &amp; message</label></div>
+      <div id="greetBox">
+        <label class="f">Greeting</label><input type="text" id="greet" placeholder="Hi [First Name],">
+        <label class="f">Message</label><textarea id="intro"></textarea>
+        <button class="more" id="resetGreet" type="button">Reset to standard wording</button>
+      </div>
       <div class="note">Dealer info is remembered on this device. Leave blank to keep the [PLACEHOLDERS] for the dealer to fill in.</div>
     </div>
   </section>
@@ -116,6 +121,7 @@ const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "S
   "Husqvarna":"#3d8fd1", "Gas-Gas":"#e0474c", "Gas Gas":"#e0474c" };
 const DEFAULT_COLOR = "#1f2937";
 const MAX_BRANDS = 5, DEFAULT_PER_BRAND = 4;
+const DEFAULT_GREET = "Hi [First Name],";
 const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Everything here is available now. Pick it up at our parts counter, or we can ship it right to your door if that's easier. Call us for pricing or to place an order.";
 
 let VEH = [], META = {}, makeCache = {};
@@ -149,9 +155,12 @@ async function init(){
   $("stamp").textContent = "WPS data as of " + META.updated + " · " + META.brands.length + " brands";
   const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
-  const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), intro: store.get("eb_intro") };
+  const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), intro: store.get("eb_intro"), greet: store.get("eb_greet"), useGreet: store.get("eb_useGreet") };
   for (const k of ["dName","dPhone","dAddr"]) if (saved[k]) $(k).value = saved[k];
   $("intro").value = saved.intro || DEFAULT_INTRO;
+  $("greet").value = saved.greet ?? DEFAULT_GREET;
+  $("useGreet").checked = saved.useGreet !== "0";
+  $("greetBox").hidden = !$("useGreet").checked;
 }
 
 $("year").onchange = () => {
@@ -244,7 +253,9 @@ function renderItems(){
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
 $("showPrice").onchange = render;
-for (const k of ["dName","dPhone","dAddr","intro"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+for (const k of ["dName","dPhone","dAddr","intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+$("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
+$("resetGreet").onclick = () => { $("greet").value = DEFAULT_GREET; $("intro").value = DEFAULT_INTRO; store.set("eb_greet", DEFAULT_GREET); store.set("eb_intro", DEFAULT_INTRO); render(); };
 
 function subject(){
   if (!state.bike) return "—";
@@ -258,7 +269,11 @@ function buildEmail(){
   const C = COLORS[state.bike.make] || DEFAULT_COLOR, DARK = "#111827", F = "font-family:Arial,Helvetica,sans-serif;";
   const showPrice = $("showPrice").checked;
   const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
-  const intro = esc(($("intro").value.trim() || DEFAULT_INTRO).replaceAll("[BIKE]", bikeName()));
+  const useGreet = $("useGreet").checked;
+  const greet = esc($("greet").value.trim().replaceAll("[BIKE]", bikeName()));
+  const intro = esc($("intro").value.trim().replaceAll("[BIKE]", bikeName())).replace(/\n/g, "<br>");
+  const greetHtml = [greet, intro].filter(Boolean).join("<br><br>");
+  const greetBlock = (useGreet && greetHtml) ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "";
   const card = it => `<td width="50%" valign="top" style="padding:8px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;background:#ffffff;">
 <tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:180px;max-width:100%;height:auto;border:0;">`:""}</td></tr>
@@ -285,7 +300,7 @@ ${showPrice?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.
 <div style="font-size:26px;font-weight:bold;margin-top:6px;line-height:1.2;">Upgrades for your ${esc(bikeName())}</div>
 <div style="font-size:14px;margin-top:6px;opacity:.9;">${esc(brandLine)}${brandLine?", ":""}available now.</div>
 </td></tr>
-<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">Hi [First Name],<br><br>${intro}</td></tr>
+${greetBlock}
 ${body}
 <tr><td align="center" style="padding:26px 28px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};border-radius:8px;padding:14px 28px;${F}font-size:16px;font-weight:bold;color:#ffffff;">Call ${dp} ${showPrice?"to order":"for pricing"}</td></tr></table>

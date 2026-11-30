@@ -182,6 +182,7 @@ $("model").onchange = async () => {
   const vid = +$("model").value; if (!vid) { resetBike(); return; }
   const v = VEH.find(x=>x[0]===vid);
   state.vid = vid; state.bike = { year:v[1], make:v[2], model:v[3] };
+  applyBike();
   $("bikeNote").textContent = "Loading parts…";
   const file = META.makeFiles[v[2]];
   if (!makeCache[v[2]]) makeCache[v[2]] = await fetch("data/m/" + file).then(r=>r.json());
@@ -196,7 +197,7 @@ $("model").onchange = async () => {
 };
 
 function resetBike(){
-  state.vid = null; state.items = []; state.brands = []; state.picked = new Set(); state.sel = new Set();
+  state.vid = null; state.bike = null; applyBike(); state.items = []; state.brands = []; state.picked = new Set(); state.sel = new Set();
   $("brandPanel").hidden = true; $("itemPanel").hidden = true; $("bikeNote").textContent = "";
   render();
 }
@@ -205,6 +206,19 @@ function setAccent(make){
   document.documentElement.style.setProperty("--acc", c);
 }
 function bikeName(){ const b = state.bike; return b ? `${b.year} ${b.make} ${b.model}` : ""; }
+// Put the chosen year/make/model right into the Greeting and Message boxes (swaps out [BIKE] or the last bike).
+let lastBike = "";
+function applyBike(){
+  const now = bikeName();
+  for (const k of ["greet","intro"]) {
+    let t = $(k).value;
+    if (lastBike) t = t.replaceAll(lastBike, "[BIKE]");
+    if (now) t = t.replaceAll("[BIKE]", now);
+    $(k).value = t;
+  }
+  lastBike = now;
+}
+const toTemplate = t => lastBike ? t.replaceAll(lastBike, "[BIKE]") : t;
 
 function renderBrands(){
   $("brandPanel").hidden = !state.vid;
@@ -255,9 +269,10 @@ function renderItems(){
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
 $("showPrice").onchange = render;
-for (const k of ["dName","dPhone","dAddr","intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+for (const k of ["dName","dPhone","dAddr"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+for (const k of ["intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, toTemplate($(k).value)); render(); };
 $("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
-$("resetGreet").onclick = () => { $("greet").value = DEFAULT_GREET; $("intro").value = DEFAULT_INTRO; store.set("eb_greet", DEFAULT_GREET); store.set("eb_intro", DEFAULT_INTRO); render(); };
+$("resetGreet").onclick = () => { $("greet").value = DEFAULT_GREET; $("intro").value = DEFAULT_INTRO; store.set("eb_greet", DEFAULT_GREET); store.set("eb_intro", DEFAULT_INTRO); lastBike = ""; applyBike(); render(); };
 
 function subject(){
   if (!state.bike) return "—";

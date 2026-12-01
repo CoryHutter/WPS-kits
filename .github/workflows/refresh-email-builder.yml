@@ -1,0 +1,36 @@
+name: Refresh Email Builder data
+
+on:
+  schedule:
+    - cron: "17 8 * * *"   # every night, about 2:17 AM Chicago time
+  workflow_dispatch:        # adds a "Run workflow" button to run it any time
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-email-builder
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pull fresh parts, fitment and stock from WPS
+        env:
+          WPS_API_TOKEN: ${{ secrets.WPS_API_TOKEN }}
+        run: python scripts/build_email_builder_data.py
+      - name: Save the new data to the site
+        run: |
+          git config user.name "WPS data refresh"
+          git config user.email "actions@users.noreply.github.com"
+          git add email-builder/data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Email builder: nightly WPS data refresh"
+          git pull --rebase origin main
+          git push origin HEAD:main

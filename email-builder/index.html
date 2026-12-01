@@ -56,7 +56,7 @@
 <body>
 <header id="hdr">
   <h1>Customer Email Builder</h1>
-  <p>Pick a bike, choose up to 5 brands, and copy a ready-to-send email for the dealer.</p>
+  <p>Pick a bike, choose up to 8 brands, and copy a ready-to-send email for the dealer.</p>
 </header>
 <main>
   <section>
@@ -73,7 +73,7 @@
     <div class="panel" id="brandPanel" hidden>
       <h2><span class="step">2</span>Brands <span id="brandCount" style="text-transform:none;letter-spacing:0"></span></h2>
       <div class="chips" id="brands"></div>
-      <div class="note">Up to 5 brands. Only brands with parts that fit this bike are shown.</div>
+      <div class="note">Up to 8 brands. Only brands with parts that fit this bike are shown.</div>
     </div>
 
     <div class="panel" id="itemPanel" hidden>
@@ -83,7 +83,7 @@
         <label><input type="checkbox" id="showPrice"> Show prices</label>
       </div>
       <div id="items"></div>
-      <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change.</div>
+      <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
 
     <div class="panel">
@@ -124,7 +124,7 @@ const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "S
 const DEFAULT_COLOR = "#1f2937";
 const MIN_STOCK = 3; // fewer than this at WPS counts as not in stock (could sell out fast)
 const inStock = it => it.q >= MIN_STOCK;
-const MAX_BRANDS = 5, DEFAULT_PER_BRAND = 4;
+const MAX_BRANDS = 8, DEFAULT_PER_BRAND = 4, MAX_PER_BRAND = 6;
 const DEFAULT_GREET = "Hi [First Name],";
 const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Everything here is available now. Pick it up at our parts counter, or we can ship it right to your door if that's easier. Call us for pricing or to place an order.";
 
@@ -257,8 +257,9 @@ function renderItems(){
     const showAll = state.expanded.has(b);
     const vis = showAll ? list : list.slice(0, 12);
     const nsel = list.filter(it=>state.sel.has(it.s)).length;
-    h += `<div class="brandblock"><h3>${esc(brandName(b))} <span>${nsel} picked · ${list.length} available</span></h3>`;
-    h += vis.map(it => `<label class="item"><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":""}>
+    h += `<div class="brandblock"><h3>${esc(brandName(b))} <span>${nsel} of ${MAX_PER_BRAND} picked · ${list.length} available</span></h3>`;
+    const brandFull = nsel >= MAX_PER_BRAND;
+    h += vis.map(it => `<label class="item" ${(brandFull && !state.sel.has(it.s))?'style="opacity:.45"':""}><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":(brandFull?"disabled":"")}>
       ${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy">`:"<span style='width:44px'></span>"}
       <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)} · $${esc(it.lp)}${inStock(it)?" · in stock":(it.q>0?" · low stock ("+it.q+")":" · out of stock")}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
     if (list.length > 12) h += `<button class="more" data-b="${esc(b)}">${showAll?"Show fewer":"Show all "+list.length}</button>`;
@@ -333,7 +334,7 @@ ${dn} · ${da} · ${dp}<br>${showPrice?"Prices shown are MSRP and may change. ":
 function render(){
   $("subjText").textContent = subject();
   const html = buildEmail();
-  $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 5 brands to build the email." : "Choose a year, make and model to start."}</div>`;
+  $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 8 brands to build the email." : "Choose a year, make and model to start."}</div>`;
 }
 function flash(t){ $("msg").textContent = t; setTimeout(()=>$("msg").textContent="", 2500); }
 async function copy(text, ok){

@@ -155,7 +155,7 @@ function itemTitle(it){
 
 async function init(){
   const [v, m] = await Promise.all([fetch("data/vehicles.json").then(r=>r.json()), fetch("data/meta.json").then(r=>r.json())]);
-  VEH = v; META = m;
+  VEH = v; META = m; buildBikeRx();
   $("stamp").textContent = "WPS data as of " + META.updated + " · " + META.brands.length + " brands";
   const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
@@ -214,13 +214,24 @@ function applyBike(){
   const now = bikeName();
   for (const k of ["greet","intro"]) {
     let t = $(k).value;
-    if (lastBike) t = t.replaceAll(lastBike, "[BIKE]");
+    t = toTemplate(t);
     if (now) t = t.replaceAll("[BIKE]", now);
     $(k).value = t;
   }
   lastBike = now;
 }
-const toTemplate = t => lastBike ? t.replaceAll(lastBike, "[BIKE]") : t;
+// Also catches a bike typed in by hand, like "2026 YZ250F" or "2026 Yamaha MT-07".
+let bikeRx = null;
+function buildBikeRx(){
+  const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s-]*");
+  const byLen = a => [...new Set(a)].filter(Boolean).sort((x,y)=>y.length-x.length).map(rx).join("|");
+  bikeRx = new RegExp("\\b(?:19|20)\\d{2}\\s+(?:(?:" + byLen(VEH.map(x=>x[2])) + ")\\s+)?(?:" + byLen(VEH.map(x=>x[3])) + ")(?![\\w-])", "gi");
+}
+function toTemplate(t){
+  if (lastBike) t = t.replaceAll(lastBike, "[BIKE]");
+  if (bikeRx) t = t.replace(bikeRx, "[BIKE]");
+  return t;
+}
 
 function renderBrands(){
   $("brandPanel").hidden = !state.vid;

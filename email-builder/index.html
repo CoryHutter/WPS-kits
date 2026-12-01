@@ -79,7 +79,7 @@
     <div class="panel" id="itemPanel" hidden>
       <h2><span class="step">3</span>Parts in the email</h2>
       <div class="toggles">
-        <label><input type="checkbox" id="stockOnly" checked> In stock only</label>
+        <label><input type="checkbox" id="stockOnly" checked> In stock only (3 or more)</label>
         <label><input type="checkbox" id="showPrice"> Show prices</label>
       </div>
       <div id="items"></div>
@@ -122,6 +122,8 @@
 const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "Suzuki":"#d4a400", "KTM":"#e8650e",
   "Husqvarna":"#3d8fd1", "Gas-Gas":"#e0474c", "Gas Gas":"#e0474c" };
 const DEFAULT_COLOR = "#1f2937";
+const MIN_STOCK = 3; // fewer than this at WPS counts as not in stock (could sell out fast)
+const inStock = it => it.q >= MIN_STOCK;
 const MAX_BRANDS = 5, DEFAULT_PER_BRAND = 4;
 const DEFAULT_GREET = "Hi [First Name],";
 const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Everything here is available now. Pick it up at our parts counter, or we can ship it right to your door if that's easier. Call us for pricing or to place an order.";
@@ -238,8 +240,8 @@ function renderBrands(){
 
 function ranked(b){
   const stockOnly = $("stockOnly").checked;
-  return state.items.filter(it => it.b===b && (!stockOnly || it.q>0))
-    .sort((x,y) => (y.st==="NEW") - (x.st==="NEW") || (y.qi>0) - (x.qi>0) || y.q - x.q || parseFloat(y.lp) - parseFloat(x.lp));
+  return state.items.filter(it => it.b===b && (!stockOnly || inStock(it)))
+    .sort((x,y) => (y.st==="NEW") - (x.st==="NEW") || inStock(y) - inStock(x) || (y.qi>0) - (x.qi>0) || y.q - x.q || parseFloat(y.lp) - parseFloat(x.lp));
 }
 function autoSelect(b){
   // Pick variety: one item per product family first.
@@ -258,7 +260,7 @@ function renderItems(){
     h += `<div class="brandblock"><h3>${esc(brandName(b))} <span>${nsel} picked · ${list.length} available</span></h3>`;
     h += vis.map(it => `<label class="item"><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":""}>
       ${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy">`:"<span style='width:44px'></span>"}
-      <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)} · $${esc(it.lp)}${it.q>0?" · in stock":" · out of stock"}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
+      <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)} · $${esc(it.lp)}${inStock(it)?" · in stock":(it.q>0?" · low stock ("+it.q+")":" · out of stock")}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
     if (list.length > 12) h += `<button class="more" data-b="${esc(b)}">${showAll?"Show fewer":"Show all "+list.length}</button>`;
     if (!list.length) h += `<div class="note">Nothing in stock right now. Turn off "In stock only" to see everything.</div>`;
     h += `</div>`;

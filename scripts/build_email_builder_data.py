@@ -75,16 +75,49 @@ def item_row(it, b):
     }
 
 
-def refresh_universal():
-    """Universal products (e.g. Cardo) listed by part number in universal-config.json."""
+# KFI plow section: mounts/push tubes show only on machines they fit; these show on every machine.
+PLOW_FIT = {"Front Mount Plows", "ATV Mid Plow Mount Kit", "UTV Plow Mount Kit", "Universal ATV Plow Mount",
+            "Plow Push Tube", "Plow Push Tube UTV Pro 2.0", "UTV Pro 2.0 Plow Push Tube Kit", "UTV Plow Actuator Bracket Kit",
+            "Plow Manual Lift Kit", "UTV Plow Lift Kit", "UTV Plow Lever Lift Kit"}
+PLOW_ANY = {"Straight Blade", "UTV Pro Poly Snow Blade", "Lightweight Flex Blade", "Hybrid Plow System",
+            "HIGH VIS PRO-POLY PLOW", "Plow Wear Bar", "Plow Markers", "Plow End Markers", "Plow Rubber Flap Kit",
+            "72\" Plow Flap Kit", "Plow Skid Kit", "Plow Blade Skid", "Plow Curb Guards"}
+
+
+def kfi_plow_items(key, kfi_rows, vehicles):
+    chart_path = DATA / "plow-chart-fit.json"
+    chart = json.loads(chart_path.read_text()) if chart_path.exists() else {}
+    out = []
+    for it in kfi_rows:
+        if (it.get("status") or "").upper() == "NLA":
+            continue
+        prod = ((rel(it, "product") or {}).get("name") or "").strip()
+        if prod in PLOW_ANY:
+            out.append(item_row(it, key))
+        elif prod in PLOW_FIT:
+            vids = {v["id"] for v in (rel(it, "vehicles") or [])} | set(chart.get(it.get("sku"), []))
+            vids = sorted(v for v in vids if v in vehicles)
+            if vids:
+                out.append(dict(item_row(it, key), v=vids))
+    return out
+
+
+def refresh_universal(kfi_rows=None, vehicles=None):
+    """Universal products (Cardo by part number, KFI plow parts) from universal-config.json."""
     cfg_path, out_path = DATA / "universal-config.json", DATA / "universal.json"
     if not cfg_path.exists():
         return
     cfg = json.loads(cfg_path.read_text())
-    old = {it["s"]: it for it in json.loads(out_path.read_text())["items"]} if out_path.exists() else {}
+    old = {it["b"] + "|" + it["s"]: it for it in json.loads(out_path.read_text())["items"]} if out_path.exists() else {}
     items = []
     for g in cfg["groups"]:
-        for sku in g["skus"]:
+        if g.get("source") == "kfi_plow":
+            if kfi_rows is None:
+                items += [it for it in old.values() if it.get("b") == g["key"]]
+            else:
+                items += kfi_plow_items(g["key"], kfi_rows, vehicles)
+            continue
+        for sku in g.get("skus", []):
             try:
                 rows = get("/items", {"filter[sku]": sku, "include": "inventory,images,product"}).get("data", [])
             except Exception as e:
@@ -92,8 +125,8 @@ def refresh_universal():
                 print(f"  ! {sku}: {e}", flush=True)
             if rows and (rows[0].get("status") or "").upper() != "NLA":
                 items.append(item_row(rows[0], g["key"]))
-            elif sku in old and not rows:
-                items.append(dict(old[sku], b=g["key"]))  # keep last known if WPS didn't answer
+            elif g["key"] + "|" + sku in old and not rows:
+                items.append(old[g["key"] + "|" + sku])  # keep last known if WPS didn't answer
             else:
                 print(f"  ! {sku} not found or no longer available", flush=True)
     out_path.write_text(json.dumps({"items": items}, separators=(",", ":")))
@@ -106,7 +139,6 @@ def main():
     old_meta = json.loads((DATA / "meta.json").read_text())
     wanted = old_meta["brands"]
 
-    refresh_universal()
     print("Loading makes, models, years and vehicles…", flush=True)
     makes = {m["id"]: m["name"] for m in get_all("/vehiclemakes")}
     models = {m["id"]: m for m in get_all("/vehiclemodels")}
@@ -121,7 +153,7 @@ def main():
     print(f"  {len(vehicles)} vehicles", flush=True)
 
     brand_ids = {b["name"].strip().upper(): b["id"] for b in get_all("/brands")}
-    items = []
+    items, kfi_rows = [], None
     for name in wanted:
         bid = brand_ids.get(name.upper())
         if not bid:
@@ -133,6 +165,8 @@ def main():
             "fields[vehicles]": "id",
             "fields[inventory]": "total,in_warehouse",
         })
+        if name.upper() == "KFI":
+            kfi_rows = rows
         n = 0
         for it in rows:
             if (it.get("status") or "").upper() == "NLA":
@@ -159,6 +193,11 @@ def main():
         for mk, vids in groups.items():
             by_make.setdefault(mk, []).append(dict(it, v=sorted(vids)))
             used.update(vids)
+
+    if kfi_rows is None and "KFI" in brand_ids:
+        kfi_rows = get_all("/items", {"filter[brand_id]": brand_ids["KFI"], "include": "vehicles,inventory,images,product",
+                                      "fields[vehicles]": "id", "fields[inventory]": "total,in_warehouse"})
+    refresh_universal(kfi_rows, vehicles)
 
     out_dir = DATA / "m"
     for p in out_dir.glob("*.json"):

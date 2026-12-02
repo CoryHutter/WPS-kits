@@ -202,7 +202,10 @@ $("model").onchange = async () => {
   if (!makeCache[v[2]]) makeCache[v[2]] = await fetch("data/m/" + file).then(r=>r.json());
   const all = makeCache[v[2]];
   const fitted = all.filter(it => it.v.includes(vid));
-  state.items = fitted.concat(UNI.items);
+  state.uniItems = UNI.items.filter(it => !it.v || it.v.includes(vid));
+  state.uniGroups = UNI.groups.filter(g => !g.needsFit || state.uniItems.some(it => it.b === g.key && it.v));
+  state.uniItems = state.uniItems.filter(it => state.uniGroups.some(g => g.key === it.b));
+  state.items = fitted.concat(state.uniItems);
   const counts = {};
   for (const it of fitted) counts[it.b] = (counts[it.b]||0) + 1;
   state.brands = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
@@ -255,9 +258,10 @@ function renderBrands(){
     return `<div class="chip ${on?"on":""} ${(!on&&full)?"off":""}" data-b="${esc(b)}">${esc(brandName(b))}<small>${n}</small></div>`;
   }).join("") || '<div class="note">No parts from these brands are listed for this bike.</div>';
   $("brandCount").textContent = `(${nBrands} of ${MAX_BRANDS})`;
-  $("uniBox").hidden = !UNI.groups.length;
-  $("uniBrands").innerHTML = UNI.groups.map(g => {
-    const n = UNI.items.filter(it => it.b === g.key).length;
+  const groups = state.uniGroups || [];
+  $("uniBox").hidden = !groups.length;
+  $("uniBrands").innerHTML = groups.map(g => {
+    const n = state.uniItems.filter(it => it.b === g.key).length;
     return `<div class="chip ${state.picked.has(g.key)?"on":""}" data-b="${esc(g.key)}">${esc(g.label)}<small>${n}</small></div>`;
   }).join("");
   document.querySelectorAll("#brands .chip, #uniBrands .chip").forEach(el => el.onclick = () => {
@@ -271,7 +275,7 @@ function renderBrands(){
 function ranked(b){
   const stockOnly = $("stockOnly").checked;
   return state.items.filter(it => it.b===b && (!stockOnly || inStock(it)))
-    .sort((x,y) => (y.st==="NEW") - (x.st==="NEW") || inStock(y) - inStock(x) || (y.qi>0) - (x.qi>0) || y.q - x.q || parseFloat(y.lp) - parseFloat(x.lp));
+    .sort((x,y) => (!!y.v) - (!!x.v) || (y.st==="NEW") - (x.st==="NEW") || inStock(y) - inStock(x) || (y.qi>0) - (x.qi>0) || y.q - x.q || parseFloat(y.lp) - parseFloat(x.lp));
 }
 function autoSelect(b){
   // Pick variety: one item per product family first.
@@ -328,7 +332,7 @@ function buildEmail(){
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;background:#ffffff;">
 <tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:auto;max-width:180px;max-height:150px;height:auto;margin:0 auto;border:0;">`:""}</td></tr>
 <tr><td style="padding:6px 14px 14px;${F}">
-<div style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:3px 7px;border-radius:4px;">${it.st==="NEW"?"NEW · ":""}${uniGroup(it.b) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
+<div style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:3px 7px;border-radius:4px;">${it.st==="NEW"?"NEW · ":""}${(uniGroup(it.b) && !it.v) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
 <div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
 ${(showPrice && it.lp)?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
 <div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>

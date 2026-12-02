@@ -18,6 +18,13 @@
     "71-5036",
     "71-5037"
    ]
+  },
+  {
+   "key": "PLOW",
+   "label": "Plow",
+   "badge": "FITS KFI PLOWS",
+   "source": "kfi_plow",
+   "needsFit": true
   }
  ]
 }

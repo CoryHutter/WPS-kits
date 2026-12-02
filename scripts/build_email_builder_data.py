@@ -62,12 +62,51 @@ def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
+def item_row(it, b):
+    inv = rel(it, "inventory") or {}
+    imgs = rel(it, "images") or []
+    prod = rel(it, "product") or {}
+    return {
+        "b": b, "s": it.get("sku", ""), "n": (it.get("name") or "").strip(),
+        "p": (prod.get("name") or "").strip(), "st": it.get("status") or "",
+        "lp": str(it.get("list_price") or ""),
+        "q": int(inv.get("total") or 0), "qi": int(inv.get("in_warehouse") or 0),
+        "img": img_url(imgs[0] if imgs else None),
+    }
+
+
+def refresh_universal():
+    """Universal products (e.g. Cardo) listed by part number in universal-config.json."""
+    cfg_path, out_path = DATA / "universal-config.json", DATA / "universal.json"
+    if not cfg_path.exists():
+        return
+    cfg = json.loads(cfg_path.read_text())
+    old = {it["s"]: it for it in json.loads(out_path.read_text())["items"]} if out_path.exists() else {}
+    items = []
+    for g in cfg["groups"]:
+        for sku in g["skus"]:
+            try:
+                rows = get("/items", {"filter[sku]": sku, "include": "inventory,images,product"}).get("data", [])
+            except Exception as e:
+                rows = []
+                print(f"  ! {sku}: {e}", flush=True)
+            if rows and (rows[0].get("status") or "").upper() != "NLA":
+                items.append(item_row(rows[0], g["key"]))
+            elif sku in old and not rows:
+                items.append(dict(old[sku], b=g["key"]))  # keep last known if WPS didn't answer
+            else:
+                print(f"  ! {sku} not found or no longer available", flush=True)
+    out_path.write_text(json.dumps({"items": items}, separators=(",", ":")))
+    print(f"Universal products: {len(items)}", flush=True)
+
+
 def main():
     if not TOKEN:
         sys.exit("WPS_API_TOKEN is not set.")
     old_meta = json.loads((DATA / "meta.json").read_text())
     wanted = old_meta["brands"]
 
+    refresh_universal()
     print("Loading makes, models, years and vehicles…", flush=True)
     makes = {m["id"]: m["name"] for m in get_all("/vehiclemakes")}
     models = {m["id"]: m for m in get_all("/vehiclemodels")}
@@ -101,16 +140,7 @@ def main():
             vids = [v["id"] for v in (rel(it, "vehicles") or []) if v["id"] in vehicles]
             if not vids:
                 continue
-            inv = rel(it, "inventory") or {}
-            imgs = rel(it, "images") or []
-            prod = rel(it, "product") or {}
-            items.append({
-                "b": name, "s": it.get("sku", ""), "n": (it.get("name") or "").strip(),
-                "p": (prod.get("name") or "").strip(), "st": it.get("status") or "",
-                "lp": str(it.get("list_price") or ""),
-                "q": int(inv.get("total") or 0), "qi": int(inv.get("in_warehouse") or 0),
-                "img": img_url(imgs[0] if imgs else None), "v": vids,
-            })
+            items.append(dict(item_row(it, name), v=vids))
             n += 1
         print(f"  {name}: {n} parts", flush=True)
 

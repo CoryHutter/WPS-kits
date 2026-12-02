@@ -74,6 +74,11 @@
       <h2><span class="step">2</span>Brands <span id="brandCount" style="text-transform:none;letter-spacing:0"></span></h2>
       <div class="chips" id="brands"></div>
       <div class="note">Up to 8 brands. Only brands with parts that fit this bike are shown.</div>
+      <div id="uniBox" hidden>
+        <label class="f" style="margin-top:14px;">Universal products (fit any bike)</label>
+        <div class="chips" id="uniBrands"></div>
+        <div class="note">Tap to add or remove a section. These don't count toward the 8 brands.</div>
+      </div>
     </div>
 
     <div class="panel" id="itemPanel" hidden>
@@ -128,7 +133,8 @@ const MAX_BRANDS = 8, DEFAULT_PER_BRAND = 4, MAX_PER_BRAND = 6;
 const DEFAULT_GREET = "Hi [First Name],";
 const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Everything here is available now. Pick it up at our parts counter, or we can ship it right to your door if that's easier. Call us for pricing or to place an order.";
 
-let VEH = [], META = {}, makeCache = {};
+let VEH = [], META = {}, makeCache = {}, UNI = { groups:[], items:[] };
+const uniGroup = b => UNI.groups.find(g => g.key === b);
 let state = { vid:null, bike:null, items:[], brands:[], picked:new Set(), expanded:new Set() };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -156,6 +162,12 @@ function itemTitle(it){
 async function init(){
   const [v, m] = await Promise.all([fetch("data/vehicles.json").then(r=>r.json()), fetch("data/meta.json").then(r=>r.json())]);
   VEH = v; META = m; buildBikeRx();
+  try {
+    const [cfg, data] = await Promise.all([fetch("data/universal-config.json").then(r=>r.json()), fetch("data/universal.json").then(r=>r.json())]);
+    UNI.groups = cfg.groups;
+    UNI.items = data.items.filter(it => uniGroup(it.b));
+    for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
+  } catch(e) {}
   $("stamp").textContent = "WPS data as of " + META.updated + " · " + META.brands.length + " brands";
   const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
@@ -189,12 +201,13 @@ $("model").onchange = async () => {
   const file = META.makeFiles[v[2]];
   if (!makeCache[v[2]]) makeCache[v[2]] = await fetch("data/m/" + file).then(r=>r.json());
   const all = makeCache[v[2]];
-  state.items = all.filter(it => it.v.includes(vid));
+  const fitted = all.filter(it => it.v.includes(vid));
+  state.items = fitted.concat(UNI.items);
   const counts = {};
-  for (const it of state.items) counts[it.b] = (counts[it.b]||0) + 1;
+  for (const it of fitted) counts[it.b] = (counts[it.b]||0) + 1;
   state.brands = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   state.picked = new Set(); state.expanded = new Set(); state.sel = new Set();
-  $("bikeNote").textContent = state.items.length + " parts from " + state.brands.length + " brands fit this bike.";
+  $("bikeNote").textContent = fitted.length + " parts from " + state.brands.length + " brands fit this bike.";
   renderBrands(); renderItems(); render();
 };
 
@@ -235,16 +248,22 @@ function toTemplate(t){
 
 function renderBrands(){
   $("brandPanel").hidden = !state.vid;
-  const full = state.picked.size >= MAX_BRANDS;
+  const nBrands = [...state.picked].filter(b => !uniGroup(b)).length;
+  const full = nBrands >= MAX_BRANDS;
   $("brands").innerHTML = state.brands.map(([b,n]) => {
     const on = state.picked.has(b);
     return `<div class="chip ${on?"on":""} ${(!on&&full)?"off":""}" data-b="${esc(b)}">${esc(brandName(b))}<small>${n}</small></div>`;
   }).join("") || '<div class="note">No parts from these brands are listed for this bike.</div>';
-  $("brandCount").textContent = `(${state.picked.size} of ${MAX_BRANDS})`;
-  $("brands").querySelectorAll(".chip").forEach(el => el.onclick = () => {
+  $("brandCount").textContent = `(${nBrands} of ${MAX_BRANDS})`;
+  $("uniBox").hidden = !UNI.groups.length;
+  $("uniBrands").innerHTML = UNI.groups.map(g => {
+    const n = UNI.items.filter(it => it.b === g.key).length;
+    return `<div class="chip ${state.picked.has(g.key)?"on":""}" data-b="${esc(g.key)}">${esc(g.label)}<small>${n}</small></div>`;
+  }).join("");
+  document.querySelectorAll("#brands .chip, #uniBrands .chip").forEach(el => el.onclick = () => {
     const b = el.dataset.b;
     if (state.picked.has(b)) { state.picked.delete(b); for (const it of state.items) if (it.b===b) state.sel.delete(it.s); }
-    else if (state.picked.size < MAX_BRANDS) { state.picked.add(b); autoSelect(b); }
+    else if (uniGroup(b) || nBrands < MAX_BRANDS) { state.picked.add(b); autoSelect(b); }
     renderBrands(); renderItems(); render();
   });
 }
@@ -272,7 +291,7 @@ function renderItems(){
     const brandFull = nsel >= MAX_PER_BRAND;
     h += vis.map(it => `<label class="item" ${(brandFull && !state.sel.has(it.s))?'style="opacity:.45"':""}><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":(brandFull?"disabled":"")}>
       ${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy">`:"<span style='width:44px'></span>"}
-      <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)} · $${esc(it.lp)}${inStock(it)?" · in stock":(it.q>0?" · low stock ("+it.q+")":" · out of stock")}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
+      <span class="t"><b>${esc(itemTitle(it))}</b><em>${esc(it.s)}${it.lp?" · $"+esc(it.lp):""}${inStock(it)?" · in stock":(it.q>0?" · low stock ("+it.q+")":" · out of stock")}</em>${it.st==="NEW"?'<span class="tag new">NEW</span>':""}${it.st==="CLO"?'<span class="tag">CLOSEOUT</span>':""}</span></label>`).join("");
     if (list.length > 12) h += `<button class="more" data-b="${esc(b)}">${showAll?"Show fewer":"Show all "+list.length}</button>`;
     if (!list.length) h += `<div class="note">Nothing in stock right now. Turn off "In stock only" to see everything.</div>`;
     h += `</div>`;
@@ -309,9 +328,9 @@ function buildEmail(){
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px;background:#ffffff;">
 <tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:180px;max-width:100%;height:auto;border:0;">`:""}</td></tr>
 <tr><td style="padding:6px 14px 14px;${F}">
-<div style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:3px 7px;border-radius:4px;">${it.st==="NEW"?"NEW · ":""}FITS YOUR ${esc(String(state.bike.year))}</div>
+<div style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:3px 7px;border-radius:4px;">${it.st==="NEW"?"NEW · ":""}${uniGroup(it.b) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
 <div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
-${showPrice?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
+${(showPrice && it.lp)?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
 <div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>
 </td></tr></table></td>`;
   let body = "";

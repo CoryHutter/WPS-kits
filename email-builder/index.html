@@ -372,6 +372,8 @@ ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
   $("quoteNote").innerHTML = qOK ? 'Quote requests are <b>on</b>. First time for this dealer? Send yourself a test request from the email so the dealer can confirm their address (one-time).' : (dEmail ? '<span class="warn">That email doesn\'t look right yet.</span>' : 'Add the dealer\'s email to put a "Request a quote" button in the email. Customers pick parts on a web page and the request goes straight to the dealer, with a copy to you.');
+  // Phone as an explicit tap-to-call link so Mail apps don't recolor it blue
+  const telLink = (txt, color) => { const digits = txt.replace(/[^0-9+]/g, ""); return digits.length >= 7 ? `<a href="tel:${digits}" style="color:${color};text-decoration:none;font-weight:bold;">${txt}</a>` : `<span style="color:${color};">${txt}</span>`; };
   let body = "";
   for (const b of state.picked) {
     const list = ranked(b).filter(it => state.sel.has(it.s));
@@ -394,7 +396,7 @@ ${body}
 <tr><td align="center" style="padding:26px 28px;">
 ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:12px;"><tr><td style="background:#0e0e0e;"><a href="${qUrl("")}" style="display:block;padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">${showPrice?"Pick your parts &amp; reserve":"Pick your parts &amp; request a quote"}</a></td></tr></table>
 <div style="${F}font-size:13px;color:#6b7280;margin-bottom:14px;">or</div>`:""}
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Call ${dp} ${showPrice?"to order":"for pricing"}</td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Call ${telLink(dp, "#ffcc00")} ${showPrice?"to order":"for pricing"}</td></tr></table>
 <div style="${F}font-size:13px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 28px;${F}font-size:11px;color:#9ca3af;line-height:1.5;">

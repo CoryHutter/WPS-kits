@@ -60,12 +60,24 @@ const P = {
   dealer: Q.get("d") || "", email: (Q.get("e") || "").trim(), phone: Q.get("p") || "", addr: Q.get("a") || "",
   bike: Q.get("bk") || "", make: Q.get("mk") || "", skus: (Q.get("s") || "").split(",").filter(Boolean),
   pre: (Q.get("pre") || "").split(",").filter(Boolean), color: /^[0-9a-f]{6}$/i.test(Q.get("c")||"") ? "#"+Q.get("c") : "#0e0e0e",
-  ref: Q.get("r") || ""
+  ref: Q.get("r") || "",
+  prices: Q.get("pr") === "1", disc: Math.max(0, Math.min(90, parseFloat(Q.get("dc")) || 0)),
+  map: (Q.get("map") || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean)
 };
+const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function priceOf(it){
+  const lp = parseFloat(it.lp); if (!P.prices || !isFinite(lp) || lp <= 0) return null;
+  const map = P.map.some(m => norm(m) === norm(it.b));
+  const d = map ? 0 : P.disc;
+  return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map };
+}
+const VERB = P.prices ? "reserve" : "quote";
 const CC = "chutter@wps-inc.com";   // copy of every request, for tracking
 document.documentElement.style.setProperty("--acc", P.color);
 if (P.dealer) { $("dealer").textContent = P.dealer; document.title = "Request a quote · " + P.dealer; }
 if (P.bike) $("title").textContent = "Parts for your " + P.bike;
+if (P.prices) $("sub").textContent = P.disc ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
 $("foot").innerHTML = [P.dealer, P.addr, P.phone].filter(Boolean).map(esc).join(" · ") +
   "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
 
@@ -88,9 +100,10 @@ async function load(){
   $("body").innerHTML = `
   <form id="f" method="POST" action="https://formsubmit.co/${esc(P.email)}">
     <h2>Pick your parts <span id="count"></span></h2>
-    ${items.map(it => `<label class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}"${pre.has(it.s)?" checked":""}>
+    ${items.map(it => `<label data-p="${priceOf(it) && !priceOf(it).map ? priceOf(it).price : ""}" data-m="${priceOf(it) && priceOf(it).map ? 1 : ""}" class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}" data-price="${esc(priceText(it))}"${pre.has(it.s)?" checked":""}>
       ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
-      <span><b>${esc(itemTitle(it))}</b><em>Part # ${esc(it.s)}</em></span></label>`).join("")}
+      <span><b>${esc(itemTitle(it))}</b><em>Part # ${esc(it.s)}</em>${priceHTML(it)}</span></label>`).join("")}
+    ${P.prices ? '<div id="totalBox" style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 0 4px;font-family:Archivo Narrow,Arial,sans-serif;text-transform:uppercase;font-size:18px;font-weight:700;"><span>Your total</span><span id="total">$0.00</span></div><p class="note" id="totalNote" style="margin-top:4px"></p>' : ""}
     <h2>Your info</h2>
     <div class="row2">
       <div><label class="f" for="nm">Name</label><input type="text" id="nm" name="Name" required autocomplete="name"></div>
@@ -107,26 +120,45 @@ async function load(){
     <input type="hidden" name="_next" id="next">
     <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
     <p class="note err" id="err" hidden>Check at least one part.</p>
-    <button class="btn" id="go" type="submit">Send quote request</button>
-    <p class="note">${esc(P.dealer) || "The dealer"} will reach out with pricing and availability.</p>
+    <button class="btn" id="go" type="submit">${P.prices ? "Reserve these parts" : "Send quote request"}</button>
+    <p class="note">${esc(P.dealer) || "The dealer"} will reach out to confirm${P.prices ? " and set up pickup or shipping. Nothing is charged until you talk with them." : " pricing and availability."}</p>
   </form>`;
   const boxes = [...document.querySelectorAll(".item input")];
-  const upd = () => { const n = boxes.filter(b => b.checked).length; $("count").textContent = n + " of " + boxes.length + " picked"; boxes.forEach(b => b.closest(".item").classList.toggle("on", b.checked)); };
+  const upd = () => {
+    const on = boxes.filter(b => b.checked); $("count").textContent = on.length + " of " + boxes.length + " picked";
+    boxes.forEach(b => b.closest(".item").classList.toggle("on", b.checked));
+    if ($("total")) {
+      let t = 0, maps = 0; for (const b of on) { const l = b.closest(".item"); if (l.dataset.p) t += parseFloat(l.dataset.p); if (l.dataset.m) maps++; }
+      $("total").textContent = money(t);
+      $("totalNote").textContent = (maps ? maps + " item" + (maps>1?"s":"") + " priced at the counter, not included. " : "") + "Before tax. Final price confirmed by " + (P.dealer || "the dealer") + ".";
+    }
+  };
   boxes.forEach(b => b.onchange = upd); upd();
-  const back = new URL(location.href); back.search = new URLSearchParams({ thanks: 1, d: P.dealer, p: P.phone, a: P.addr, c: P.color.slice(1) }).toString();
+  const back = new URL(location.href); back.search = new URLSearchParams({ thanks: 1, d: P.dealer, p: P.phone, a: P.addr, c: P.color.slice(1), pr: P.prices ? "1" : "0" }).toString();
   $("next").value = back.toString();
   $("f").onsubmit = e => {
     const picked = boxes.filter(b => b.checked);
     if (!picked.length) { e.preventDefault(); $("err").hidden = false; return; }
-    $("parts").value = picked.map(b => b.value + "  " + b.dataset.name).join("\n");
-    $("subj").value = "Quote request: " + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
+    $("parts").value = picked.map(b => b.value + "  " + b.dataset.name + (b.dataset.price ? "  —  " + b.dataset.price : "")).join("\n") + ($("total") ? "\nEstimated total: " + $("total").textContent + " before tax" : "");
+    $("subj").value = (P.prices ? "Parts reservation: " : "Quote request: ") + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
     $("go").disabled = true; $("go").textContent = "Sending…";
   };
 }
+function priceHTML(it){
+  const pr = priceOf(it); if (!pr) return "";
+  if (pr.map) return `<span style="display:block;margin-top:4px;font-size:15px;font-weight:700">${money(pr.msrp)} <span style="font-size:12px;font-weight:500;color:#5f5f5f">MSRP · ask for your price</span></span>`;
+  if (!pr.disc) return `<span style="display:block;margin-top:4px;font-size:15px;font-weight:700">${money(pr.msrp)}</span>`;
+  return `<span style="display:block;margin-top:4px"><s style="font-size:12px;color:#5f5f5f">MSRP ${money(pr.msrp)}</s> <span style="font-size:16px;font-weight:900">${money(pr.price)}</span> <span style="background:var(--acc);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 6px">${pr.disc}% OFF</span></span>`;
+}
+function priceText(it){
+  const pr = priceOf(it); if (!pr) return "";
+  if (pr.map) return "MSRP " + money(pr.msrp) + " (MAP, price at counter)";
+  return pr.disc ? money(pr.price) + " (" + pr.disc + "% off MSRP " + money(pr.msrp) + ")" : money(pr.msrp);
+}
 function thanks(){
-  $("title").textContent = "Request sent";
+  $("title").textContent = P.prices ? "Parts reserved" : "Request sent";
   $("sub").textContent = "";
-  $("body").innerHTML = `<div class="thanks"><h2>Thanks, we got it.</h2><p class="note" style="font-size:16px;color:#2b2b2b">${esc(P.dealer) || "We"} will reach out soon with pricing and availability.${P.phone ? " Questions in the meantime? Call " + esc(P.phone) + "." : ""}</p></div>`;
+  $("body").innerHTML = `<div class="thanks"><h2>Thanks, we got it.</h2><p class="note" style="font-size:16px;color:#2b2b2b">${esc(P.dealer) || "We"} will reach out soon to ${P.prices ? "confirm your parts and set up pickup or shipping" : "with pricing and availability"}.${P.phone ? " Questions in the meantime? Call " + esc(P.phone) + "." : ""}</p></div>`;
 }
 load();
 </script>

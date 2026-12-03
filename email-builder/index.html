@@ -94,8 +94,13 @@
       <h2><span class="step">3</span>Parts in the email</h2>
       <div class="toggles">
         <label><input type="checkbox" id="stockOnly" checked> In stock only (3 or more)</label>
-        <label><input type="checkbox" id="showPrice"> Show prices</label>
+        <label><input type="checkbox" id="showPrice" checked> Show prices</label>
       </div>
+      <div id="priceOpts" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;margin-top:6px;">
+        <div><label class="f" for="disc">Discount %</label><input type="text" id="disc" inputmode="decimal" value="20"></div>
+        <div><label class="f" for="mapBrands">MAP brands (show MSRP only)</label><input type="text" id="mapBrands" value="Yoshimura" placeholder="Yoshimura, Cardo"></div>
+      </div>
+      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to 0 to show plain MSRP.</div>
       <div id="items"></div>
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
@@ -313,7 +318,14 @@ function renderItems(){
   $("items").querySelectorAll(".more").forEach(el => el.onclick = () => { const b = el.dataset.b; state.expanded.has(b)?state.expanded.delete(b):state.expanded.add(b); renderItems(); });
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
-$("showPrice").onchange = render;
+$("showPrice").onchange = () => { store.set("eb_showPrice", $("showPrice").checked ? "1" : "0"); render(); };
+for (const k of ["disc","mapBrands"]) { const v = store.get("eb_"+k); if (v !== null && v !== undefined) $(k).value = v; $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); }; }
+{ const v = store.get("eb_showPrice"); if (v === "0" || v === "1") $("showPrice").checked = v === "1"; }
+// Pricing: discount % off MSRP, except MAP brands (advertised at MSRP)
+function discPct(){ const n = parseFloat($("disc").value); return isFinite(n) && n > 0 && n < 100 ? n : 0; }
+function isMAP(b){ const set = $("mapBrands").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean); return set.includes(String(b).toLowerCase()) || set.includes(brandName(b).toLowerCase()); }
+const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const d = isMAP(it.b) ? 0 : discPct(); return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map: isMAP(it.b) }; }
 for (const k of ["dName","dPhone","dAddr","dEmail"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
 for (const k of ["intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, toTemplate($(k).value)); render(); };
 $("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
@@ -342,9 +354,12 @@ function buildEmail(){
 <tr><td style="padding:6px 14px 14px;${F}">
 <div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:10px;font-weight:bold;letter-spacing:1.5px;padding:4px 7px;">${it.st==="NEW"?"NEW · ":""}${(uniGroup(it.b) && !it.v) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
 <div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
-${(showPrice && it.lp)?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
+${(() => { const pr = showPrice && priceOf(it); if (!pr) return "";
+  if (pr.map) return `<div style="font-size:16px;font-weight:bold;color:#0e0e0e;">${money(pr.msrp)}</div><div style="font-size:11px;color:#6b7280;">MSRP · Ask for your price</div>`;
+  if (!pr.disc) return `<div style="font-size:16px;font-weight:bold;color:#0e0e0e;">${money(pr.msrp)}</div>`;
+  return `<div style="font-size:12px;color:#6b7280;text-decoration:line-through;">MSRP ${money(pr.msrp)}</div><div style="font-size:18px;font-weight:900;color:#0e0e0e;">${money(pr.price)} <span style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:2px 6px;vertical-align:middle;">${pr.disc}% OFF</span></div>`; })()}
 <div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>
-${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#0e0e0e;text-decoration:underline;">Request a quote &rsaquo;</a></div>`:""}
+${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#0e0e0e;text-decoration:underline;">${showPrice?"Reserve this part":"Request a quote"} &rsaquo;</a></div>`:""}
 </td></tr></table></td>`;
   // Quote request page link (customer picks parts, request emails the dealer, copy to Cory)
   const dEmail = $("dEmail").value.trim(), qOK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dEmail);
@@ -352,6 +367,7 @@ ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12
   const qBase = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html?" + new URLSearchParams({
     d: $("dName").value.trim(), e: dEmail, p: $("dPhone").value.trim(), a: $("dAddr").value.trim(),
     bk: bikeName(), mk: state.bike.make, s: allSkus.join(","), c: C.replace("#",""),
+    pr: showPrice ? "1" : "0", dc: String(discPct()), map: $("mapBrands").value,
     r: new Date().toLocaleDateString("en-CA") + " " + bikeName()
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
@@ -376,13 +392,13 @@ ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12
 ${greetBlock}
 ${body}
 <tr><td align="center" style="padding:26px 28px;">
-${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:12px;"><tr><td style="background:#0e0e0e;"><a href="${qUrl("")}" style="display:block;padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">Pick your parts &amp; request a quote</a></td></tr></table>
+${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:12px;"><tr><td style="background:#0e0e0e;"><a href="${qUrl("")}" style="display:block;padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">${showPrice?"Pick your parts &amp; reserve":"Pick your parts &amp; request a quote"}</a></td></tr></table>
 <div style="${F}font-size:13px;color:#6b7280;margin-bottom:14px;">or</div>`:""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Call ${dp} ${showPrice?"to order":"for pricing"}</td></tr></table>
 <div style="${F}font-size:13px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 28px;${F}font-size:11px;color:#9ca3af;line-height:1.5;">
-${dn} · ${da} · ${dp}<br>${showPrice?"Prices shown are MSRP and may change. ":""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
+${dn} · ${da} · ${dp}<br>${showPrice?(discPct()?"Discounted prices are "+discPct()+"% off MSRP for this offer. MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
 </td></tr></table></td></tr></table>`;
 }
 

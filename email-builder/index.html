@@ -105,6 +105,8 @@
       <label class="f">Dealer name</label><input type="text" id="dName" placeholder="[DEALER NAME]">
       <label class="f">Phone</label><input type="text" id="dPhone" placeholder="[DEALER PHONE]">
       <label class="f">Address</label><input type="text" id="dAddr" placeholder="[ADDRESS]">
+      <label class="f">Dealer email (for quote requests)</label><input type="text" id="dEmail" inputmode="email" autocomplete="off" placeholder="parts@dealer.com">
+      <div class="note" id="quoteNote">Add the dealer's email to put a "Request a quote" button in the email. Customers pick parts on a web page and the request goes straight to the dealer, with a copy to you.</div>
       <div class="toggles" style="margin-top:12px;"><label><input type="checkbox" id="useGreet" checked> Include greeting &amp; message</label></div>
       <div id="greetBox">
         <label class="f">Greeting</label><input type="text" id="greet" placeholder="Hi [First Name],">
@@ -180,8 +182,8 @@ async function init(){
   $("stamp").textContent = "WPS data as of " + META.updated + " · " + META.brands.length + " brands";
   const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
-  const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), intro: store.get("eb_intro"), greet: store.get("eb_greet"), useGreet: store.get("eb_useGreet") };
-  for (const k of ["dName","dPhone","dAddr"]) if (saved[k]) $(k).value = saved[k];
+  const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), dEmail: store.get("eb_dEmail"), intro: store.get("eb_intro"), greet: store.get("eb_greet"), useGreet: store.get("eb_useGreet") };
+  for (const k of ["dName","dPhone","dAddr","dEmail"]) if (saved[k]) $(k).value = saved[k];
   $("intro").value = saved.intro || DEFAULT_INTRO;
   $("greet").value = saved.greet ?? DEFAULT_GREET;
   $("useGreet").checked = saved.useGreet !== "0";
@@ -312,7 +314,7 @@ function renderItems(){
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
 $("showPrice").onchange = render;
-for (const k of ["dName","dPhone","dAddr"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
+for (const k of ["dName","dPhone","dAddr","dEmail"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
 for (const k of ["intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, toTemplate($(k).value)); render(); };
 $("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
 $("resetGreet").onclick = () => { $("greet").value = DEFAULT_GREET; $("intro").value = DEFAULT_INTRO; store.set("eb_greet", DEFAULT_GREET); store.set("eb_intro", DEFAULT_INTRO); lastBike = ""; applyBike(); render(); };
@@ -342,7 +344,18 @@ function buildEmail(){
 <div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
 ${(showPrice && it.lp)?`<div style="font-size:16px;font-weight:bold;color:${C};">$${esc(it.lp)}</div>`:""}
 <div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>
+${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#0e0e0e;text-decoration:underline;">Request a quote &rsaquo;</a></div>`:""}
 </td></tr></table></td>`;
+  // Quote request page link (customer picks parts, request emails the dealer, copy to Cory)
+  const dEmail = $("dEmail").value.trim(), qOK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dEmail);
+  const allSkus = [...state.picked].flatMap(b => ranked(b).filter(it => state.sel.has(it.s)).map(it => it.s));
+  const qBase = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html?" + new URLSearchParams({
+    d: $("dName").value.trim(), e: dEmail, p: $("dPhone").value.trim(), a: $("dAddr").value.trim(),
+    bk: bikeName(), mk: state.bike.make, s: allSkus.join(","), c: C.replace("#",""),
+    r: new Date().toLocaleDateString("en-CA") + " " + bikeName()
+  }).toString();
+  const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
+  $("quoteNote").innerHTML = qOK ? 'Quote requests are <b>on</b>. First time for this dealer? Send yourself a test request from the email so the dealer can confirm their address (one-time).' : (dEmail ? '<span class="warn">That email doesn\'t look right yet.</span>' : 'Add the dealer\'s email to put a "Request a quote" button in the email. Customers pick parts on a web page and the request goes straight to the dealer, with a copy to you.');
   let body = "";
   for (const b of state.picked) {
     const list = ranked(b).filter(it => state.sel.has(it.s));
@@ -363,6 +376,8 @@ ${(showPrice && it.lp)?`<div style="font-size:16px;font-weight:bold;color:${C};"
 ${greetBlock}
 ${body}
 <tr><td align="center" style="padding:26px 28px;">
+${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:12px;"><tr><td style="background:#0e0e0e;"><a href="${qUrl("")}" style="display:block;padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">Pick your parts &amp; request a quote</a></td></tr></table>
+<div style="${F}font-size:13px;color:#6b7280;margin-bottom:14px;">or</div>`:""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};padding:16px 30px;${F}font-size:15px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Call ${dp} ${showPrice?"to order":"for pricing"}</td></tr></table>
 <div style="${F}font-size:13px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
 </td></tr>

@@ -97,10 +97,10 @@
         <label><input type="checkbox" id="showPrice" checked> Show prices</label>
       </div>
       <div id="priceOpts" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;margin-top:6px;">
-        <div><label class="f" for="disc">Discount %</label><input type="text" id="disc" inputmode="decimal" value="20"></div>
+        <div><label class="f" for="disc">Discount %</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option></select></div>
         <div><label class="f" for="mapBrands">MAP brands (show MSRP only)</label><input type="text" id="mapBrands" value="Yoshimura" placeholder="Yoshimura, Cardo"></div>
       </div>
-      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to 0 to show plain MSRP.</div>
+      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to None to show plain MSRP.</div>
       <div id="items"></div>
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
@@ -319,7 +319,7 @@ function renderItems(){
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
 $("showPrice").onchange = () => { store.set("eb_showPrice", $("showPrice").checked ? "1" : "0"); render(); };
-for (const k of ["disc","mapBrands"]) { const v = store.get("eb_"+k); if (v !== null && v !== undefined) $(k).value = v; $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); }; }
+for (const k of ["disc","mapBrands"]) { const v = store.get("eb_"+k); if (v !== null && v !== undefined) { $(k).value = v; if (k === "disc" && $(k).value !== String(v)) $(k).value = "20"; } $(k).oninput = $(k).onchange = () => { store.set("eb_"+k, $(k).value); render(); }; }
 { const v = store.get("eb_showPrice"); if (v === "0" || v === "1") $("showPrice").checked = v === "1"; }
 // Pricing: discount % off MSRP, except MAP brands (advertised at MSRP)
 function discPct(){ const n = parseFloat($("disc").value); return isFinite(n) && n > 0 && n < 100 ? n : 0; }

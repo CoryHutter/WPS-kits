@@ -100,7 +100,7 @@
         <div><label class="f" for="disc">Discount %</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option></select></div>
         <div><label class="f" for="mapBrands">MAP brands (show MSRP only)</label><input type="text" id="mapBrands" value="Yoshimura" placeholder="Yoshimura, Cardo"></div>
       </div>
-      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to None to show plain MSRP.</div>
+      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to None to show plain MSRP. The discount also shows in the message as "Save 20% off MSRP on the parts below." Type [DISCOUNT] in your message to place it yourself.</div>
       <div id="items"></div>
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
@@ -344,10 +344,14 @@ function buildEmail(){
   const showPrice = $("showPrice").checked;
   const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
   const useGreet = $("useGreet").checked;
-  const greet = esc($("greet").value.trim().replaceAll("[BIKE]", bikeName()));
-  const intro = esc($("intro").value.trim().replaceAll("[BIKE]", bikeName())).replace(/\n/g, "<br>");
-  const greetHtml = [greet, intro].filter(Boolean).join("<br><br>");
-  const greetBlock = (useGreet && greetHtml) ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "";
+  const d = showPrice ? discPct() : 0, dTxt = d ? d + "%" : "";
+  const fill = t => t.trim().replaceAll("[BIKE]", bikeName()).replaceAll("[DISCOUNT]", dTxt);
+  const greet = esc(fill($("greet").value));
+  const intro = esc(fill($("intro").value)).replace(/\n/g, "<br>");
+  const ownTag = /\[DISCOUNT\]/.test($("greet").value + $("intro").value);
+  const offer = (d && !(useGreet && ownTag)) ? `<b style="color:#0e0e0e;">Save ${d}% off MSRP on the parts below.</b>` : "";
+  const greetHtml = [useGreet ? greet : "", useGreet ? intro : "", offer].filter(Boolean).join("<br><br>");
+  const greetBlock = greetHtml ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "";
   const card = it => `<td width="50%" valign="top" style="padding:8px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9d9d9;background:#ffffff;">
 <tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:auto;max-width:180px;max-height:150px;height:auto;margin:0 auto;border:0;">`:""}</td></tr>

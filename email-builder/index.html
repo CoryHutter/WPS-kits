@@ -103,7 +103,7 @@
       <div id="priceOpts" style="margin-top:6px;max-width:200px;">
         <label class="f" for="disc">Default discount</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option><option value="25">25%</option><option value="30">30%</option></select>
       </div>
-      <div class="note">Every brand uses the default discount unless you change it on that brand below. Each brand has its own <b>Price</b> setting: the default, a different %, no discount, or <b>MAP – MSRP only</b> (shows MSRP and "Ask for your price"). Yoshimura starts as MAP; pick a % on it to override. Brand settings reset each time you pick a new bike. Type [DISCOUNT] in your message to place the offer yourself.</div>
+      <div class="note">Every brand uses the default discount unless you change it on that brand below. Each brand has its own <b>Price</b> setting: the default, a different %, no discount, or <b>MAP – MSRP only</b> (shows MSRP and "Ask for your price"). Yoshimura starts as MAP; pick a % on it to override. Brand settings reset each time you pick a new bike. Any % you type in your message (like "20%") updates to match: one discount shows as "20%", mixed discounts show as "up to" the highest one.</div>
       <div id="items"></div>
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
@@ -188,7 +188,7 @@ async function init(){
     UNI.items = data.items.filter(it => uniGroup(it.b));
     for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
   } catch(e) {}
-  $("stamp").textContent = "Version Dec 8 · per-brand pricing · WPS data as of " + META.updated + " · " + META.brands.length + " brands";
+  $("stamp").textContent = "Version Dec 8b · per-brand pricing · WPS data as of " + META.updated + " · " + META.brands.length + " brands";
   const years = [...new Set(VEH.map(x=>x[1]))].sort((a,b)=>b-a);
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
   const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), dEmail: store.get("eb_dEmail"), intro: store.get("eb_intro"), greet: store.get("eb_greet"), useGreet: store.get("eb_useGreet") };
@@ -263,7 +263,24 @@ function buildBikeRx(){
 function toTemplate(t){
   if (lastBike) t = t.replaceAll(lastBike, "[BIKE]");
   if (bikeRx) t = t.replace(bikeRx, "[BIKE]");
+  // Any discount % typed in the message (e.g. "20%", "up to 15%") becomes [DISCOUNT] so it follows the brand settings.
+  t = t.replace(/\ba discount of (?:up to )?\d{1,2}(?:\.\d+)?\s?%/gi, "a [DISCOUNT] discount").replace(/\b(?:up to )?\d{1,2}(?:\.\d+)?\s?%/gi, "[DISCOUNT]");
   return t;
+}
+// Put a discount into template text, keeping the grammar right for "up to".
+function fillDisc(t, dTxt){
+  if (!dTxt) return t;
+  return t.replace(/\ban? \[DISCOUNT\] discount/gi, m => /^up to/.test(dTxt) ? "a discount of " + dTxt : "a " + dTxt + " discount").replaceAll("[DISCOUNT]", dTxt);
+}
+// Keep the Greeting and Message boxes showing the current discount (skips the box you're typing in).
+function syncDiscText(dTxt){
+  if (!dTxt) return;
+  for (const k of ["greet","intro"]) {
+    const el = $(k); if (document.activeElement === el) continue;
+    let t = fillDisc(toTemplate(el.value), dTxt);
+    if (bikeName()) t = t.replaceAll("[BIKE]", bikeName());
+    if (t !== el.value) el.value = t;
+  }
 }
 
 function renderBrands(){
@@ -358,6 +375,7 @@ const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const p = brandPct(it.b); const d = p.map ? 0 : p.d; return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map: p.map }; }
 for (const k of ["dName","dPhone","dAddr","dEmail"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
 for (const k of ["intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, toTemplate($(k).value)); render(); };
+for (const k of ["intro","greet"]) $(k).onblur = () => render();
 $("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
 $("resetGreet").onclick = () => { $("greet").value = DEFAULT_GREET; $("intro").value = DEFAULT_INTRO; store.set("eb_greet", DEFAULT_GREET); store.set("eb_intro", DEFAULT_INTRO); lastBike = ""; applyBike(); render(); };
 
@@ -375,13 +393,14 @@ function buildEmail(){
   const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
   const useGreet = $("useGreet").checked;
   const ud = showPrice ? usedDiscs() : [], d = ud.length ? Math.max(...ud) : 0, mixed = ud.length > 1, dTxt = d ? (mixed ? "up to " + d + "%" : d + "%") : "";
-  const fill = t => t.trim().replaceAll("[BIKE]", bikeName()).replaceAll("[DISCOUNT]", dTxt);
+  syncDiscText(dTxt);
+  const fill = t => fillDisc(toTemplate(t).trim().replaceAll("[BIKE]", bikeName()), dTxt);
   const greet = esc(fill($("greet").value));
   const intro = esc(fill($("intro").value)).replace(/\n/g, "<br>");
-  const ownTag = /\[DISCOUNT\]/.test($("greet").value + $("intro").value);
+  const ownTag = /\[DISCOUNT\]/.test(toTemplate($("greet").value + " " + $("intro").value));
   const offerTxt = d ? `Save ${dTxt} off MSRP on the parts below.` : "";
   const offer = (d && !(useGreet && ownTag)) ? `<tr><td style="padding:16px 28px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#ffcc00;border-left:6px solid #0e0e0e;padding:12px 16px;${F}font-size:17px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">${offerTxt}</td></tr></table></td></tr>` : "";
-  $("offerText").textContent = !showPrice ? "Prices are hidden, so no offer line." : (d ? (ownTag && useGreet ? "Placed where you typed [DISCOUNT]: " + dTxt : offerTxt) : "No discount on these brands (MSRP only).");
+  $("offerText").textContent = !showPrice ? "Prices are hidden, so no offer line." : (d ? (ownTag && useGreet ? "In your message: " + dTxt + " (yellow banner left off so it isn't said twice)" : offerTxt) : "No discount on these brands (MSRP only).");
   const greetHtml = [useGreet ? greet : "", useGreet ? intro : ""].filter(Boolean).join("<br><br>");
   const greetBlock = (greetHtml ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "") + offer;
   const card = it => `<td width="50%" valign="top" style="padding:8px;">

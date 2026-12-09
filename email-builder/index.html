@@ -48,6 +48,10 @@
   .item .t em { font-style:normal; color:var(--mute); font-size:12px; font-variant-numeric:tabular-nums; }
   .tag { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.06em; padding:2px 6px; background:#ececec; color:var(--ink); margin-left:6px; }
   .tag.new { background:var(--sig); color:var(--ink); }
+  .bprice { display:flex; align-items:center; gap:10px; margin:6px 0 4px; }
+  .bprice span { font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--mute); }
+  .bprice select { width:auto; min-width:190px; font-size:14px; padding:7px 10px; }
+  .bprice select.ovr { background:var(--sig); border-color:var(--ink); }
   .more { background:none; border:0; color:var(--ink); text-decoration:underline; font-weight:700; font-size:13px; padding:10px 0; cursor:pointer; }
   .toggles { display:flex; flex-wrap:wrap; gap:16px; font-size:14px; font-weight:600; }
   .toggles label { display:flex; gap:8px; align-items:center; }
@@ -96,11 +100,10 @@
         <label><input type="checkbox" id="stockOnly" checked> In stock only (3 or more)</label>
         <label><input type="checkbox" id="showPrice" checked> Show prices</label>
       </div>
-      <div id="priceOpts" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;margin-top:6px;">
-        <div><label class="f" for="disc">Discount %</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option></select></div>
-        <div><label class="f" for="mapBrands">MAP brands (show MSRP only)</label><input type="text" id="mapBrands" value="Yoshimura" placeholder="Yoshimura, Cardo"></div>
+      <div id="priceOpts" style="margin-top:6px;max-width:200px;">
+        <label class="f" for="disc">Default discount</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option><option value="25">25%</option><option value="30">30%</option></select>
       </div>
-      <div class="note">Non-MAP parts show MSRP crossed out with the discounted price. MAP brands show MSRP and "Ask for your price." Set the discount to None to show plain MSRP. The discount also shows in the message as "Save 20% off MSRP on the parts below." Type [DISCOUNT] in your message to place it yourself.</div>
+      <div class="note">Every brand uses the default discount unless you change it on that brand below. Each brand has its own <b>Price</b> setting: the default, a different %, no discount, or <b>MAP – MSRP only</b> (shows MSRP and "Ask for your price"). Yoshimura starts as MAP; pick a % on it to override. Brand settings are remembered on this device. Type [DISCOUNT] in your message to place the offer yourself.</div>
       <div id="items"></div>
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
@@ -305,6 +308,7 @@ function renderItems(){
     const vis = showAll ? list : list.slice(0, 12);
     const nsel = list.filter(it=>state.sel.has(it.s)).length;
     h += `<div class="brandblock"><h3>${esc(brandName(b))} <span>${nsel} of ${MAX_PER_BRAND} picked · ${list.length} available</span></h3>`;
+    if ($("showPrice").checked) h += brandPriceSel(b);
     const brandFull = nsel >= MAX_PER_BRAND;
     h += vis.map(it => `<label class="item" ${(brandFull && !state.sel.has(it.s))?'style="opacity:.45"':""}><input type="checkbox" data-s="${esc(it.s)}" ${state.sel.has(it.s)?"checked":(brandFull?"disabled":"")}>
       ${it.img?`<img src="${esc(it.img)}" alt="" loading="lazy">`:"<span style='width:44px'></span>"}
@@ -315,17 +319,42 @@ function renderItems(){
   }
   $("items").innerHTML = h;
   $("items").querySelectorAll("input[data-s]").forEach(el => el.onchange = () => { el.checked ? state.sel.add(el.dataset.s) : state.sel.delete(el.dataset.s); renderItems(); render(); });
+  $("items").querySelectorAll("select[data-bd]").forEach(el => el.onchange = () => { setBrandSetting(el.dataset.bd, el.value); renderItems(); render(); });
   $("items").querySelectorAll(".more").forEach(el => el.onclick = () => { const b = el.dataset.b; state.expanded.has(b)?state.expanded.delete(b):state.expanded.add(b); renderItems(); });
 }
 $("stockOnly").onchange = () => { renderItems(); render(); };
-$("showPrice").onchange = () => { store.set("eb_showPrice", $("showPrice").checked ? "1" : "0"); render(); };
-for (const k of ["disc","mapBrands"]) { const v = store.get("eb_"+k); if (v !== null && v !== undefined) { $(k).value = v; if (k === "disc" && $(k).value !== String(v)) $(k).value = "20"; } $(k).oninput = $(k).onchange = () => { store.set("eb_"+k, $(k).value); render(); }; }
-{ const v = store.get("eb_showPrice"); if (v === "0" || v === "1") $("showPrice").checked = v === "1"; }
+$("showPrice").onchange = () => { store.set("eb_showPrice", $("showPrice").checked ? "1" : "0"); $("priceOpts").hidden = !$("showPrice").checked; renderItems(); render(); };
+for (const k of ["disc"]) { const v = store.get("eb_"+k); if (v !== null && v !== undefined) { $(k).value = v; if (k === "disc" && $(k).value !== String(v)) $(k).value = "20"; } $(k).oninput = $(k).onchange = () => { store.set("eb_"+k, $(k).value); renderItems(); render(); }; }
+{ const v = store.get("eb_showPrice"); if (v === "0" || v === "1") $("showPrice").checked = v === "1"; $("priceOpts").hidden = !$("showPrice").checked; }
 // Pricing: discount % off MSRP, except MAP brands (advertised at MSRP)
 function discPct(){ const n = parseFloat($("disc").value); return isFinite(n) && n > 0 && n < 100 ? n : 0; }
-function isMAP(b){ const set = $("mapBrands").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean); return set.includes(String(b).toLowerCase()) || set.includes(brandName(b).toLowerCase()); }
+// Per-brand price setting: "def" (default discount), "map" (MSRP only), or a % ("0" = no discount).
+// Brands start as MAP if they're on the MAP list (Yoshimura, plus anything saved in the old MAP box).
+const normB = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const MAP_DEFAULT = (store.get("eb_mapBrands") || "Yoshimura").split(",").map(normB).filter(Boolean);
+if (!MAP_DEFAULT.includes("yoshimura")) MAP_DEFAULT.push("yoshimura");
+let BRAND_DISC = {}; try { BRAND_DISC = JSON.parse(store.get("eb_brandDisc") || "{}") || {}; } catch(e) {}
+const BD_PCTS = [5,10,15,20,25,30,35,40];
+function brandSetting(b){ const k = normB(b); if (BRAND_DISC[k] !== undefined) return BRAND_DISC[k]; return (MAP_DEFAULT.includes(k) || MAP_DEFAULT.includes(normB(brandName(b)))) ? "map" : "def"; }
+function setBrandSetting(b, v){ BRAND_DISC[normB(b)] = v; store.set("eb_brandDisc", JSON.stringify(BRAND_DISC)); }
+function brandPct(b){ const s = brandSetting(b); if (s === "map") return { map:true, d:0 }; if (s === "def") return { map:false, d:discPct() }; const n = parseFloat(s); return { map:false, d: isFinite(n) && n > 0 && n < 100 ? n : 0 }; }
+function isMAP(b){ return brandPct(b).map; }
+function brandPriceSel(b){
+  const s = brandSetting(b), dp = discPct();
+  const isDefaultMap = MAP_DEFAULT.includes(normB(b)) || MAP_DEFAULT.includes(normB(brandName(b)));
+  const ovr = isDefaultMap ? s !== "map" : s !== "def";
+  const opts = [["def", "Default (" + (dp ? dp + "% off" : "no discount") + ")"], ["map", "MAP – MSRP only"], ["0", "No discount (MSRP)"]]
+    .concat(BD_PCTS.map(n => [String(n), n + "% off"]));
+  return `<div class="bprice"><span>Price</span><select data-bd="${esc(b)}" class="${ovr?"ovr":""}">${opts.map(([v,t]) => `<option value="${v}"${v===s?" selected":""}>${t}</option>`).join("")}</select></div>`;
+}
+// Discounts actually used by the brands in this email (for the offer line and footer)
+function usedDiscs(){
+  const ds = new Set();
+  for (const b of state.picked) { if (!state.items.some(it => it.b === b && state.sel.has(it.s))) continue; const p = brandPct(b); if (!p.map && p.d) ds.add(p.d); }
+  return [...ds];
+}
 const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const d = isMAP(it.b) ? 0 : discPct(); return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map: isMAP(it.b) }; }
+function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const p = brandPct(it.b); const d = p.map ? 0 : p.d; return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map: p.map }; }
 for (const k of ["dName","dPhone","dAddr","dEmail"]) $(k).oninput = () => { store.set("eb_"+k, $(k).value); render(); };
 for (const k of ["intro","greet"]) $(k).oninput = () => { store.set("eb_"+k, toTemplate($(k).value)); render(); };
 $("useGreet").onchange = () => { store.set("eb_useGreet", $("useGreet").checked ? "1" : "0"); $("greetBox").hidden = !$("useGreet").checked; render(); };
@@ -344,12 +373,12 @@ function buildEmail(){
   const showPrice = $("showPrice").checked;
   const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
   const useGreet = $("useGreet").checked;
-  const d = showPrice ? discPct() : 0, dTxt = d ? d + "%" : "";
+  const ud = showPrice ? usedDiscs() : [], d = ud.length ? Math.max(...ud) : 0, mixed = ud.length > 1, dTxt = d ? (mixed ? "up to " + d + "%" : d + "%") : "";
   const fill = t => t.trim().replaceAll("[BIKE]", bikeName()).replaceAll("[DISCOUNT]", dTxt);
   const greet = esc(fill($("greet").value));
   const intro = esc(fill($("intro").value)).replace(/\n/g, "<br>");
   const ownTag = /\[DISCOUNT\]/.test($("greet").value + $("intro").value);
-  const offer = (d && !(useGreet && ownTag)) ? `<b style="color:#0e0e0e;">Save ${d}% off MSRP on the parts below.</b>` : "";
+  const offer = (d && !(useGreet && ownTag)) ? `<b style="color:#0e0e0e;">Save ${dTxt} off MSRP on the parts below.</b>` : "";
   const greetHtml = [useGreet ? greet : "", useGreet ? intro : "", offer].filter(Boolean).join("<br><br>");
   const greetBlock = greetHtml ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "";
   const card = it => `<td width="50%" valign="top" style="padding:8px;">
@@ -371,7 +400,9 @@ ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12
   const qBase = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html?" + new URLSearchParams({
     d: $("dName").value.trim(), e: dEmail, p: $("dPhone").value.trim(), a: $("dAddr").value.trim(),
     bk: bikeName(), mk: state.bike.make, s: allSkus.join(","), c: C.replace("#",""),
-    pr: showPrice ? "1" : "0", dc: String(discPct()), map: $("mapBrands").value,
+    pr: showPrice ? "1" : "0", dc: String(discPct()),
+    map: [...state.picked].filter(b => isMAP(b)).join(","),
+    bd: [...state.picked].filter(b => !isMAP(b)).map(b => b + ":" + brandPct(b).d).join(","),
     r: new Date().toLocaleDateString("en-CA") + " " + bikeName()
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
@@ -404,7 +435,7 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-
 <div style="${F}font-size:13px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 28px;${F}font-size:11px;color:#9ca3af;line-height:1.5;">
-${dn} · ${da} · ${dp}<br>${showPrice?(discPct()?"Discounted prices are "+discPct()+"% off MSRP for this offer. MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
+${dn} · ${da} · ${dp}<br>${showPrice?(d?(mixed?"Discounted prices are shown as a percent off MSRP for this offer. ":"Discounted prices are "+d+"% off MSRP for this offer. ")+"MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
 </td></tr></table></td></tr></table>`;
 }
 

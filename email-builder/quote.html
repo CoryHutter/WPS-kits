@@ -62,14 +62,15 @@ const P = {
   pre: (Q.get("pre") || "").split(",").filter(Boolean), color: /^[0-9a-f]{6}$/i.test(Q.get("c")||"") ? "#"+Q.get("c") : "#0e0e0e",
   ref: Q.get("r") || "",
   prices: Q.get("pr") === "1", disc: Math.max(0, Math.min(90, parseFloat(Q.get("dc")) || 0)),
-  map: (Q.get("map") || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean)
+  map: (Q.get("map") || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean),
+  bd: Object.fromEntries((Q.get("bd") || "").split(",").map(x => { const i = x.lastIndexOf(":"); return i > 0 ? [String(x.slice(0, i)).toLowerCase().replace(/[^a-z0-9]/g, ""), Math.max(0, Math.min(90, parseFloat(x.slice(i + 1)) || 0))] : null; }).filter(Boolean))
 };
 const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function priceOf(it){
   const lp = parseFloat(it.lp); if (!P.prices || !isFinite(lp) || lp <= 0) return null;
   const map = P.map.some(m => norm(m) === norm(it.b));
-  const d = map ? 0 : P.disc;
+  const d = map ? 0 : (P.bd[norm(it.b)] !== undefined ? P.bd[norm(it.b)] : P.disc);
   return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map };
 }
 const VERB = P.prices ? "reserve" : "quote";
@@ -77,7 +78,7 @@ const CC = "chutter@wps-inc.com";   // copy of every request, for tracking
 document.documentElement.style.setProperty("--acc", P.color);
 if (P.dealer) { $("dealer").textContent = P.dealer; document.title = "Request a quote · " + P.dealer; }
 if (P.bike) $("title").textContent = "Parts for your " + P.bike;
-if (P.prices) $("sub").textContent = P.disc ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
+if (P.prices) $("sub").textContent = (P.disc || Object.values(P.bd).some(x => x > 0)) ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
 $("foot").innerHTML = [P.dealer, P.addr, P.phone].filter(Boolean).map(esc).join(" · ") +
   "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
 

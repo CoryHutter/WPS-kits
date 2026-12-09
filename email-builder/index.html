@@ -193,6 +193,9 @@ async function init(){
   $("year").innerHTML = '<option value="">Year</option>' + years.map(y=>`<option>${y}</option>`).join("");
   const saved = { dName: store.get("eb_dName"), dPhone: store.get("eb_dPhone"), dAddr: store.get("eb_dAddr"), dEmail: store.get("eb_dEmail"), intro: store.get("eb_intro"), greet: store.get("eb_greet"), useGreet: store.get("eb_useGreet") };
   for (const k of ["dName","dPhone","dAddr","dEmail"]) if (saved[k]) $(k).value = saved[k];
+  // Dealer's personal link (?d=&p=&a=&e=) fills in their info every time they open it.
+  const QP = new URLSearchParams(location.search), QMAP = { d:"dName", p:"dPhone", a:"dAddr", e:"dEmail" };
+  if (Object.keys(QMAP).some(k => QP.get(k))) for (const [q,k] of Object.entries(QMAP)) { const v = (QP.get(q) || "").trim(); $(k).value = v; store.set("eb_"+k, v); }
   $("intro").value = saved.intro || DEFAULT_INTRO;
   $("greet").value = saved.greet ?? DEFAULT_GREET;
   $("useGreet").checked = saved.useGreet !== "0";

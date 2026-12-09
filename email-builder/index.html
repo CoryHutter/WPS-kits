@@ -406,9 +406,10 @@ function buildEmail(){
   $("offerText").textContent = !showPrice ? "Prices are hidden, so no offer line." : (d ? (ownTag && useGreet ? "In your message: " + dTxt + " (yellow banner left off so it isn't said twice)" : offerTxt) : "No discount on these brands (MSRP only).");
   const greetHtml = [useGreet ? greet : "", useGreet ? intro : ""].filter(Boolean).join("<br><br>");
   const greetBlock = (greetHtml ? `<tr><td style="padding:22px 28px 6px;${F}font-size:15px;color:#374151;line-height:1.5;">${greetHtml}</td></tr>` : "") + offer;
-  const card = it => `<td width="50%" valign="top" style="padding:8px;">
+  // Cards sit side by side on a computer and stack one per row on a phone (no code needed in the mail app).
+  const card = it => `<!--[if mso]><td width="278" valign="top"><![endif]--><div class="ebc" style="display:inline-block;width:100%;max-width:278px;vertical-align:top;text-align:left;font-size:14px;"><div style="padding:8px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9d9d9;background:#ffffff;">
-<tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="180" style="display:block;width:auto;max-width:180px;max-height:150px;height:auto;margin:0 auto;border:0;">`:""}</td></tr>
+<tr><td align="center" style="padding:14px 14px 4px;">${it.img?`<a href="${esc(it.img)}" style="text-decoration:none;"><img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="200" style="display:block;width:auto;max-width:200px;max-height:170px;height:auto;margin:0 auto;border:0;"></a>`:""}</td></tr>
 <tr><td style="padding:6px 14px 14px;${F}">
 <div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:10px;font-weight:bold;letter-spacing:1.5px;padding:4px 7px;">${it.st==="NEW"?"NEW · ":""}${(uniGroup(it.b) && !it.v) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
 <div style="font-size:15px;font-weight:bold;color:${DARK};margin:8px 0 4px;line-height:1.3;">${esc(itemTitle(it))}</div>
@@ -418,7 +419,7 @@ ${(() => { const pr = showPrice && priceOf(it); if (!pr) return "";
   return `<div style="font-size:12px;color:#6b7280;text-decoration:line-through;">MSRP ${money(pr.msrp)}</div><div style="font-size:18px;font-weight:900;color:#0e0e0e;">${money(pr.price)} <span style="display:inline-block;background:${C};color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px;padding:2px 6px;vertical-align:middle;">${pr.disc}% OFF</span></div>`; })()}
 <div style="font-size:11px;color:#6b7280;margin-top:2px;">Part # ${esc(it.s)}</div>
 ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#0e0e0e;text-decoration:underline;">${showPrice?"Reserve this part":"Request a quote"} &rsaquo;</a></div>`:""}
-</td></tr></table></td>`;
+</td></tr></table></div></div><!--[if mso]></td><![endif]-->`;
   // Quote request page link (customer picks parts, request emails the dealer, copy to Cory)
   const dEmail = $("dEmail").value.trim(), qOK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dEmail);
   const allSkus = [...state.picked].flatMap(b => ranked(b).filter(it => state.sel.has(it.s)).map(it => it.s));
@@ -438,14 +439,13 @@ ${qOK?`<div style="margin-top:10px;"><a href="${qUrl(it.s)}" style="font-size:12
   for (const b of state.picked) {
     const list = ranked(b).filter(it => state.sel.has(it.s));
     if (!list.length) continue;
-    let rows = "";
-    for (let i=0;i<list.length;i+=2) rows += "<tr>" + card(list[i]) + (list[i+1]?card(list[i+1]):'<td width="50%"></td>') + "</tr>";
+    const rows = `<tr><td align="center" style="font-size:0;text-align:center;"><!--[if mso]><table role="presentation" width="556" cellpadding="0" cellspacing="0"><tr><![endif]-->${list.map((it,i) => card(it) + (i % 2 && i < list.length-1 ? "<!--[if mso]></tr><tr><![endif]-->" : "")).join("")}<!--[if mso]></tr></table><![endif]--></td></tr>`;
     body += `<tr><td style="padding:18px 28px 0;${F}"><div style="font-size:20px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;border-top:2px solid #0e0e0e;padding-top:10px;">${esc(brandName(b))}</div></td></tr>
 <tr><td style="padding:6px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`;
   }
   const brandLine = [...state.picked].map(brandName).join(" · ");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;"><tr><td align="center" style="padding:20px 10px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border:2px solid #0e0e0e;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:2px solid #0e0e0e;">
 <tr><td style="background:#0e0e0e;border-bottom:6px solid ${C};padding:28px 28px;${F}color:#ffffff;">
 <div style="font-size:11px;font-weight:bold;letter-spacing:3px;color:#bdbdbd;text-transform:uppercase;">${dn}</div>
 <div style="font-family:'Arial Narrow','Archivo Narrow',Arial,sans-serif;font-size:32px;font-weight:bold;text-transform:uppercase;margin-top:10px;line-height:1.05;">Upgrades for your ${esc(bikeName())}</div>
@@ -481,7 +481,7 @@ async function copy(text, ok){
 }
 $("copyHtml").onclick = () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
-  copy('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(subject()) + '</title></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
+  copy('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(subject()) + '</title><style>@media (max-width:600px){.ebc{max-width:100%!important}.ebc img{max-width:240px!important;max-height:220px!important}}</style></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
 };
 $("copyRich").onclick = async () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }

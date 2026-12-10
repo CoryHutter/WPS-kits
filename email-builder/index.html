@@ -143,6 +143,7 @@
   </section>
 </main>
 
+<script src="yoshi.js"></script>
 <script>
 const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "Suzuki":"#d4a400", "KTM":"#e8650e",
   "Husqvarna":"#3d8fd1", "Gas-Gas":"#e0474c", "Gas Gas":"#e0474c" };
@@ -170,6 +171,7 @@ const BRAND_NAMES = { "PSR":"PSR", "NGK":"NGK", "EBC":"EBC", "FMF":"FMF", "DRC":
   "HIFLOFILTRO":"HiFloFiltro", "HOTBODIES":"Hotbodies", "WORKS":"Works Connection", "TWIN AIR":"Twin Air" };
 function brandName(b){ return BRAND_NAMES[b] || titleCase(b); }
 function itemTitle(it){
+  const y = window.yoshiTitle && yoshiTitle(it); if (y) return y;
   const p = (it.p || "").trim();
   const n = titleCase(it.n);
   if (!p) return n;

@@ -52,6 +52,7 @@
 </div></main>
 <footer><div class="wrap" id="foot"></div></footer>
 
+<script src="yoshi.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -83,7 +84,7 @@ $("foot").innerHTML = [P.dealer, P.addr, P.phone].filter(Boolean).map(esc).join(
   "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
 
 const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Ss|Cf|Sf|Led|Atv|Utv|Hd|Kfi|Yam|Hon|Kaw|Suz|Ktm|Orv)\b/g, m => m.toUpperCase());
-const itemTitle = it => { const n = titleCase(it.n || ""), p = titleCase(it.p || ""); return p && !n.toLowerCase().includes(p.toLowerCase()) ? p + " – " + n : n; };
+const itemTitle = it => { const y = window.yoshiTitle && yoshiTitle(it); if (y) return y; const n = titleCase(it.n || ""), p = titleCase(it.p || ""); return p && !n.toLowerCase().includes(p.toLowerCase()) ? p + " – " + n : n; };
 
 async function load(){
   if (Q.get("thanks")) return thanks();

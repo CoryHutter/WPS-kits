@@ -86,6 +86,8 @@ function priceOf(it){
 }
 const VERB = P.prices ? "reserve" : "quote";
 const CC = "chutter@wps-inc.com";   // copy of every request, for tracking
+// Private Google Sheet request log (results report). Paste the Apps Script web app URL here; empty = off.
+const LOG_URL = "";
 // Offer end date (x=YYYY-MM-DD): show it, and after it passes go back to MSRP pricing.
 P.end = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("x") || "") ? Q.get("x") : "";
 P.endTxt = P.end ? new Date(P.end + "T12:00:00").toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }) : "";
@@ -181,6 +183,13 @@ async function load(){
     });
     if ($("total")) { const maps = picked.filter(b => b.closest(".item").dataset.m).length; add("Estimated-total", $("total").textContent + " before tax" + (maps ? " (includes " + maps + " MAP item" + (maps>1?"s":"") + " at full MSRP)" : "")); }
     $("subj").value = (P.prices ? "Parts reservation: " : "Quote request: ") + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
+    if (LOG_URL) try {
+      navigator.sendBeacon(LOG_URL, new URLSearchParams({
+        Dealer: P.dealer, DealerEmail: P.email, Name: $("nm").value.trim(), Phone: $("ph").value.trim(), Email: ($("em").value || "").trim(),
+        Bike: P.bike, Parts: picked.map(b => b.value + " " + b.dataset.name).join("\n"), Count: String(picked.length),
+        Total: $("total") ? $("total").textContent : "", OfferEnds: P.end ? P.endTxt + (P.expired ? " (ended)" : "") : "", SentFrom: refLabel(P.ref)
+      }));
+    } catch (_) {}
     $("go").disabled = true; $("go").textContent = "Sending…";
   };
 }

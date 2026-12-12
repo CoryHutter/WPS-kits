@@ -1,0 +1,52 @@
+/**
+ * Email Builder – Request Log
+ * Paste this whole file into Extensions > Apps Script of a new Google Sheet,
+ * then Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
+ * Every customer request from the Reserve page adds one row to the "Requests" tab.
+ * The "Report" tab totals requests and estimated dollars by dealer and by month.
+ * The sheet stays private to you; the web app link only accepts new rows.
+ */
+const HEADERS = ["Date", "Dealer", "Dealer email", "Customer", "Phone", "Customer email",
+                 "Bike", "Parts", "Part count", "Estimated total", "Offer ends", "Sent from"];
+
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  if (p.Name === undefined || p.Dealer === undefined) return ContentService.createTextOutput("ignored");
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = sheet_("Requests", HEADERS);
+    const total = parseFloat(String(p.Total || "").replace(/[^0-9.]/g, "")) || 0;
+    sh.appendRow([new Date(), p.Dealer || "", p.DealerEmail || "", p.Name || "", p.Phone || "", p.Email || "",
+                  p.Bike || "", p.Parts || "", Number(p.Count) || 0, total, p.OfferEnds || "", p.SentFrom || ""]);
+    sh.getRange(sh.getLastRow(), 10).setNumberFormat("$#,##0.00");
+    report_();
+  } finally { lock.releaseLock(); }
+  return ContentService.createTextOutput("ok");
+}
+
+function doGet() { return ContentService.createTextOutput("Request log is running."); }
+
+function sheet_(name, headers) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    if (headers) { sh.appendRow(headers); sh.getRange(1, 1, 1, headers.length).setFontWeight("bold"); sh.setFrozenRows(1); }
+  }
+  return sh;
+}
+
+function report_() {
+  const ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName("Report")) return;
+  const r = ss.insertSheet("Report");
+  r.getRange("A1").setValue("By dealer").setFontWeight("bold").setFontSize(14);
+  r.getRange("A2").setFormula('=QUERY(Requests!A:J,"select B, count(A), sum(I), sum(J) where B is not null group by B order by sum(J) desc label count(A) \'Requests\', sum(I) \'Parts\', sum(J) \'Est. dollars\'",1)');
+  r.getRange("G1").setValue("By month").setFontWeight("bold").setFontSize(14);
+  r.getRange("G2").setFormula('=QUERY({ARRAYFORMULA(IF(Requests!A2:A="",,TEXT(Requests!A2:A,"yyyy-mm"))),Requests!B2:B,Requests!J2:J},"select Col1, Col2, count(Col2), sum(Col3) where Col2 is not null group by Col1, Col2 order by Col1 desc, sum(Col3) desc label Col1 \'Month\', Col2 \'Dealer\', count(Col2) \'Requests\', sum(Col3) \'Est. dollars\'",0)');
+  r.getRange("D:D").setNumberFormat("$#,##0.00"); r.getRange("J:J").setNumberFormat("$#,##0.00");
+  r.autoResizeColumns(1, 10);
+}
+
+/** Run this once from the editor (select "setup", press Run) to create the tabs and approve access. */
+function setup() { sheet_("Requests", HEADERS); report_(); }

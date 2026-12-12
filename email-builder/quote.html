@@ -109,7 +109,7 @@ async function load(){
   $("body").innerHTML = `
   <form id="f" method="POST" action="https://formsubmit.co/${esc(P.email)}">
     <h2>Pick your parts <span id="count"></span></h2>
-    ${items.map(it => `<label data-p="${priceOf(it) && !priceOf(it).map ? priceOf(it).price : ""}" data-m="${priceOf(it) && priceOf(it).map ? 1 : ""}" class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}" data-price="${esc(priceText(it))}"${pre.has(it.s)?" checked":""}>
+    ${items.map(it => `<label data-p="${priceOf(it) ? (priceOf(it).map ? priceOf(it).msrp : priceOf(it).price) : ""}" data-m="${priceOf(it) && priceOf(it).map ? 1 : ""}" class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}" data-price="${esc(priceText(it))}"${pre.has(it.s)?" checked":""}>
       ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
       <span><b>${esc(itemTitle(it))}</b><em>Part # ${esc(it.s)}</em>${priceHTML(it)}</span></label>`).join("")}
     ${P.prices ? '<div id="totalBox" style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 0 4px;font-family:Archivo Narrow,Arial,sans-serif;text-transform:uppercase;font-size:18px;font-weight:700;"><span>Your total</span><span id="total">$0.00</span></div><p class="note" id="totalNote" style="margin-top:4px"></p>' : ""}
@@ -141,7 +141,7 @@ async function load(){
     if ($("total")) {
       let t = 0, maps = 0; for (const b of on) { const l = b.closest(".item"); if (l.dataset.p) t += parseFloat(l.dataset.p); if (l.dataset.m) maps++; }
       $("total").textContent = money(t);
-      $("totalNote").textContent = (maps ? maps + " item" + (maps>1?"s":"") + " priced at the counter, not included. " : "") + "Before tax. Final price confirmed by " + (P.dealer || "the dealer") + ".";
+      $("totalNote").textContent = "Before tax. " + (maps ? "Includes " + maps + " item" + (maps>1?"s":"") + " at MSRP. Ask about your price. " : "") + "Final price confirmed by " + (P.dealer || "the dealer") + ".";
     }
   };
   boxes.forEach(b => b.onchange = upd); upd();
@@ -154,7 +154,7 @@ async function load(){
     const box = $("partFields"); box.innerHTML = "";
     const add = (name, val) => { const i = document.createElement("input"); i.type = "hidden"; i.name = name; i.value = val; box.appendChild(i); };
     picked.forEach((b, n) => add("Part-" + (n + 1), b.dataset.name + (b.dataset.price ? "  |  " + b.dataset.price : "") + "  |  WPS# " + b.value));
-    if ($("total")) add("Estimated-total", $("total").textContent + " before tax");
+    if ($("total")) { const maps = picked.filter(b => b.closest(".item").dataset.m).length; add("Estimated-total", $("total").textContent + " before tax" + (maps ? " (includes " + maps + " MAP item" + (maps>1?"s":"") + " at full MSRP)" : "")); }
     $("subj").value = (P.prices ? "Parts reservation: " : "Quote request: ") + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
     $("go").disabled = true; $("go").textContent = "Sending…";
   };

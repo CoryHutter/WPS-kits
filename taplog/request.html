@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parts &amp; Service · Generation MX</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Customer page opened by tapping the TapLog tag on the bike.
+   Layout: shop bar, bike header with "coming due" nudges, service tiles,
+   a kit card per chosen service, delivery choice, contact + consent, sticky send bar. */
+:root{
+  --ink:#141518; --muted:#62666e; --line:#dcdde0; --soft:#f4f4f5; --paper:#ffffff;
+  --red:#d0201f; --red-dk:#a81615; --black:#141518; --good:#1f7a43;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.45 var(--body)}
+button,input,textarea{font:inherit;color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:560px;margin:0 auto;background:var(--paper);min-height:100vh;padding-bottom:120px}
+
+/* Shop bar */
+.shop{background:var(--black);color:#fff;border-bottom:4px solid var(--red);
+  padding:calc(14px + env(safe-area-inset-top,0px)) 20px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.shop b{font:700 22px/1 var(--display);letter-spacing:.06em;text-transform:uppercase}
+.shop b span{color:var(--red)}
+.shop small{display:block;font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#a9abb1;margin-top:4px}
+.demo{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid #4a4c52;color:#c9cbd0;padding:5px 7px;white-space:nowrap}
+
+/* Bike header */
+.bike{padding:26px 20px 22px;border-bottom:1px solid var(--line)}
+.hi{font-size:15px;color:var(--muted);margin:0}
+.model{font:700 40px/.95 var(--display);text-transform:uppercase;letter-spacing:.01em;margin:6px 0 14px}
+.model em{font-style:normal;color:var(--red)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.facts div{padding:10px 0 9px;border-right:1px solid var(--line);padding-left:10px}
+.facts div:first-child{padding-left:0}
+.facts div:last-child{border-right:0}
+.facts dt{font:500 10px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:3px 0 0;font-weight:600;font-size:15px}
+.due{margin-top:16px}
+.due h3{font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.nudge{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-left:4px solid var(--red);margin-top:8px;cursor:pointer;background:var(--paper);width:100%;text-align:left}
+.nudge p{margin:0;flex:1;font-size:14px}
+.nudge p b{display:block;font-size:15px}
+.nudge span{font:600 13px/1 var(--body);color:var(--red);white-space:nowrap}
+.nudge.on{background:#fbeceb}
+.nudge.on span{color:var(--good)}
+
+/* Sections */
+section{padding:26px 20px 6px}
+.step{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
+.step i{font:500 12px/1 var(--mono);font-style:normal;color:var(--red)}
+.step h2{font:700 26px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0}
+
+/* Service tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);background:var(--paper);padding:14px 12px 12px;text-align:left;cursor:pointer;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.tile b{padding-right:24px;font:700 19px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.tile small{color:var(--muted);font-size:12.5px;margin-top:6px}
+.tile::after{content:"";position:absolute;top:10px;right:10px;width:16px;height:16px;border:1.5px solid #b9bbc0}
+.tile[aria-pressed="true"]{background:var(--black);color:#fff;border-color:var(--black)}
+.tile[aria-pressed="true"] small{color:#b9bbc0}
+.tile[aria-pressed="true"]::after{background:var(--red);border-color:var(--red);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E")}
+.tile.wide{grid-column:1/-1;min-height:60px}
+
+/* Kit cards */
+.kits{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.kit{border:1px solid var(--line)}
+.kit>header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
+.kit>header b{font:700 18px/1 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.kit>header button{border:0;background:none;color:var(--muted);font-size:13px;cursor:pointer;padding:4px}
+.kit .body{padding:6px 14px 14px}
+.kit .lbl{font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.opt{display:grid;grid-template-columns:22px 52px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.opt:first-of-type{border-top:0}
+.opt input{width:18px;height:18px;margin:0;accent-color:var(--red)}
+.opt img{width:52px;height:52px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+.opt .nm{font-size:14px;line-height:1.3}
+.opt .nm b{display:block;font-size:14.5px}
+.opt .nm em{font-style:normal;color:var(--muted);font-size:12px}
+.opt .pr{text-align:right;font-weight:600;font-size:14.5px;white-space:nowrap}
+.opt .pr small{display:block;font:500 10.5px/1.3 var(--mono);letter-spacing:.04em;color:var(--good);text-transform:uppercase}
+.opt .pr small.low{color:#a86400}
+.seg{display:flex;border:1px solid var(--black)}
+.seg button{flex:1;border:0;border-right:1px solid var(--black);background:var(--paper);padding:10px 6px;font-weight:600;font-size:14px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--black);color:#fff}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+textarea,input[type=tel],input[type=text]{width:100%;border:1px solid var(--line);padding:11px 12px;background:var(--paper);border-radius:0;font-size:16px}
+textarea{min-height:88px;resize:vertical}
+textarea:focus,input:focus{outline:2px solid var(--black);outline-offset:-1px}
+.photo{display:flex;align-items:center;gap:10px;margin-top:10px}
+.photo label{border:1px dashed #9a9ca2;padding:9px 12px;font-size:14px;cursor:pointer}
+.photo img{width:56px;height:56px;object-fit:cover;border:1px solid var(--line)}
+.photo input{display:none}
+
+/* Delivery */
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:12px;scrollbar-width:none}
+.days button{flex:none;border:1px solid var(--line);background:var(--paper);padding:8px 10px;text-align:center;cursor:pointer;min-width:58px}
+.days button b{display:block;font:700 18px/1 var(--display)}
+.days button small{font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.days button[aria-pressed="true"]{background:var(--black);color:#fff;border-color:var(--black)}
+.days button[aria-pressed="true"] small{color:#b9bbc0}
+
+/* Contact & consent */
+.phone{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);padding:12px 14px}
+.phone b{font-family:var(--mono);font-weight:500;letter-spacing:.04em}
+.phone button{border:0;background:none;color:var(--red);font-weight:600;cursor:pointer;padding:4px}
+.chk{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;margin-top:14px;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--red)}
+.chk small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
+
+/* Sticky send bar */
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--black);color:#fff;z-index:5}
+.bar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .sum{flex:1;min-width:0}
+.bar .sum b{display:block;font:700 22px/1 var(--display);letter-spacing:.02em}
+.bar .sum small{font-size:12px;color:#a9abb1}
+.bar button{border:0;background:var(--red);color:#fff;font:700 18px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:15px 20px;cursor:pointer}
+.bar button:disabled{background:#3a3c41;color:#7d8087;cursor:default}
+
+/* Sent screen */
+.sent{padding:30px 20px}
+.sent .ok{width:48px;height:48px;background:var(--red);display:grid;place-items:center;margin-bottom:16px}
+.sent h2{font:700 34px/.95 var(--display);text-transform:uppercase;margin:0 0 8px}
+.sent p{margin:0 0 6px;color:var(--muted)}
+.msg{margin-top:22px;border:1px solid var(--line)}
+.msg header{padding:10px 14px;background:var(--soft);border-bottom:1px solid var(--line);font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.msg pre{margin:0;padding:14px;white-space:pre-wrap;font:14px/1.5 var(--body)}
+.btns{display:flex;gap:8px;margin:16px 0 14px;flex-wrap:wrap}
+.btn{border:1px solid var(--black);background:var(--paper);padding:12px 16px;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.dark{background:var(--black);color:#fff}
+footer.fine{padding:22px 20px 10px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:26px}
+footer.fine b{color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="shop">
+    <div><b>Generation <span>MX</span></b><small>Parts &amp; Service · TapLog</small></div>
+    <div class="demo" title="Sample customer and bike. Parts, prices and stock are real WPS data.">Demo</div>
+  </div>
+
+  <main id="form">
+    <div class="bike">
+      <p class="hi" id="hi"></p>
+      <h1 class="model" id="model"></h1>
+      <dl class="facts">
+        <div><dt>Last visit</dt><dd id="fLast"></dd></div>
+        <div><dt>Hours</dt><dd id="fHrs"></dd></div>
+        <div><dt>Oil change</dt><dd id="fOil"></dd></div>
+      </dl>
+      <div class="due">
+        <h3>Coming due</h3>
+        <div id="nudges"></div>
+      </div>
+    </div>
+
+    <section>
+      <div class="step"><i>01</i><h2>What do you need?</h2></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="kits" id="kits"></div>
+    </section>
+
+    <section id="howSec" hidden>
+      <div class="step"><i>02</i><h2>How do you want it?</h2></div>
+      <div class="seg" id="how">
+        <button type="button" data-how="pickup" aria-pressed="true">I'll pick up the parts</button>
+        <button type="button" data-how="service" aria-pressed="false">Book it in for service</button>
+      </div>
+      <div id="dayWrap" hidden>
+        <div class="kit" style="border:0"><div class="lbl" style="margin-top:16px">Preferred drop-off day</div></div>
+        <div class="days" id="days"></div>
+        <p class="note">The shop will text you to confirm the time and the labor price.</p>
+      </div>
+      <p class="note" id="pickNote">We'll text you when your parts are in, usually 1–2 days. Want it installed instead? Tap "Book it in for service."</p>
+    </section>
+
+    <section id="contactSec" hidden>
+      <div class="step"><i>03</i><h2>Your number</h2></div>
+      <div class="phone" id="phoneShow"><span>Text me at <b id="masked"></b></span><button type="button" id="chgPhone">Change</button></div>
+      <input type="tel" id="phoneIn" placeholder="Mobile number" autocomplete="tel" hidden>
+      <label class="chk"><input type="checkbox" id="cUpd" checked><span>Text me about this request<small>Price, arrival day and when it's ready. Reply STOP anytime.</small></span></label>
+      <label class="chk"><input type="checkbox" id="cMkt"><span>Also text me offers for my bike from Generation MX<small>I agree Generation MX may send marketing texts, including parts and service offers, to this number using automated technology. Not required to buy anything. Message frequency varies; message and data rates may apply. Reply STOP to cancel, HELP for help.</small></span></label>
+    </section>
+
+    <footer class="fine">
+      Parts are matched to your <b id="fBike"></b>. The shop double-checks fit, price and stock before ordering anything, so nothing is charged until you say yes.<br><br>
+      Demo page · sample customer · parts, list prices and stock from WPS, updated <span id="upd">Dec 11, 2026</span>.
+    </footer>
+  </main>
+
+  <main id="done" class="sent" hidden>
+    <div class="ok"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div>
+    <h2>Request sent</h2>
+    <p id="doneTxt"></p>
+    <p>Generation MX will text you back with a price and arrival day.</p>
+    <div class="msg"><header>What the shop receives</header><pre id="dealerMsg"></pre></div>
+    <div class="btns">
+      <a class="btn dark" id="smsBtn" href="#">Text it to the shop</a>
+      <button class="btn" type="button" id="backBtn">Back to the form</button>
+    </div>
+    <p class="note">Demo: nothing was actually sent. In the live version this goes straight to the shop's phone and email, and a copy lands in the request log.</p>
+  </main>
+</div>
+
+<div class="bar" id="bar">
+  <div class="in">
+    <div class="sum"><b id="sumTot">Pick a service</b><small id="sumTxt">Tap what your bike needs</small></div>
+    <button type="button" id="send" disabled>Send</button>
+  </div>
+</div>
+
+<script>
+/* ---- The tag record (in the live version this is looked up from the code on the NFC tag) ---- */
+const REC = {
+  tag: "GMX-0417", first: "Mike", last: "Johnson", phone: "6305550142",
+  year: 2025, make: "Yamaha", model: "YZ250F",
+  lastVisit: "Sep 20, 2026", hours: 41.2, hoursAtOil: 29.0, oilEvery: 10,
+  rearPads: 30
+};
+
+/* ---- Parts: real WPS part #s, list prices and stock (Dec 11, 2026 data) ---- */
+const IMG = "https://cdn.wpsstatic.com/images/";
+const P = {
+  "840-1621": {b:"Bel-Ray", n:"EXS Full Synthetic Ester 10W-40, 1 L", lp:23.99, q:100, img:"13cb-5db0c0f28c5fe.jpg"},
+  "840-1543": {b:"Bel-Ray", n:"Thumper Semi-Synthetic 10W-40, 1 L", lp:15.99, q:100, img:"ffca-5db0c0f478f89.jpg"},
+  "550-0140": {b:"HiFlofiltro", n:"Oil Filter HF140", lp:5.99, q:100, img:"3086-572a6fec56c0d.jpg"},
+  "739-0274": {b:"RFX", n:"Pro Series Sintered Pads, Front", lp:36.99, q:100, img:"3dc9-6939eafc011ec.png"},
+  "739-0270": {b:"RFX", n:"Pro Series Sintered Pads, Rear", lp:36.99, q:90, img:"d82d-6939eafc28e2a.png"},
+  "580-0363": {b:"Motorex", n:"DOT 4 Brake Fluid, 250 ml", lp:12.99, q:98, img:"5767-61393639e38a3.png"},
+  "692-5620G": {b:"Fire Power", n:"X-Ring Chain 520 × 120, Gold", lp:194.95, q:100, img:"2b3d-59e4607b27e8b.jpg"},
+  "690-46120": {b:"D.I.D", n:"520DZ2 Racing Chain × 120, Gold", lp:117.55, q:75, img:"055b-68af48606526a.jpeg"},
+  "739-73313": {b:"RFX", n:"Front Sprocket, Steel 13T", lp:14.99, q:75, img:"aa98-699e2e6fdb6ad.png"},
+  "739-7319950B": {b:"RFX", n:"Rear Sprocket, Aluminum 50T Blue", lp:87.99, q:34, img:"eda0-693c264cbd478.png"},
+  "739-73150B": {b:"RFX", n:"Armalite Rear Sprocket 50T Blue", lp:109.99, q:78, img:"4a20-699e373bcb278.png"},
+  "580-0400": {b:"Motorex", n:"Chain Lube Off-Road, 500 ml", lp:18.99, q:100, img:"92b3-61393a11cd6a7.png"},
+  "873-0785": {b:"Dunlop", n:"Geomax MX34 Front 80/100-21", lp:131.95, q:100, img:"cf82-645a6cf7c23ba.png"},
+  "873-0793": {b:"Dunlop", n:"Geomax MX34 Rear 100/90-19", lp:140.95, q:100, img:"2cad-645a6dbf503f0.png"},
+  "873-1646": {b:"Dunlop", n:"Geomax MX54 Front 80/100-21", lp:131.95, q:100, img:"94fa-69dd20ddb0eac.jpg"},
+  "873-1654": {b:"Dunlop", n:"Geomax MX54 Rear 100/90-19", lp:156.95, q:50, img:"4655-69dd215566e29.jpg"},
+  "87-94619": {b:"Michelin", n:"Starcross 6 Medium Soft Front 80/100-21", lp:125.95, q:95, img:"b8b4-61c0f9ba58bd0.jpg"},
+  "87-94614": {b:"Michelin", n:"Starcross 6 Medium Soft Rear 100/90-19", lp:138.95, q:17, img:"a9dd-61c0f985608dc.jpg"},
+  "87-4320": {b:"Shinko", n:"524 Series Front 80/100-21", lp:124.95, q:95, img:"8316-572a91509b1b4.jpg"},
+  "87-4327": {b:"Shinko", n:"525 Series Rear 100/90-19", lp:144.95, q:7, img:"c44f-572a9150ee9e0.jpg"},
+  "715-2226X": {b:"Twin Air", n:"Pre-Oiled Foam Air Filter", lp:43.95, q:92, img:"8b19-63ed7c7508c4c.jpg"},
+  "739-0073": {b:"RFX", n:"Pre-Oiled Air Filter", lp:32.99, q:100, img:"3b72-6939e4044723f.png"},
+  "739-0072": {b:"RFX", n:"Air Filter (dry, oil it yourself)", lp:25.99, q:100, img:"2b06-6939e404ade8d.png"}
+};
+
+/* ---- Services and their kits ----
+   type "one": pick one option per group. type "many": tick any. */
+const SVC = [
+  {k:"oil", t:"Oil change", s:"Oil + filter", groups:[
+    {lbl:"Oil (1 liter does it)", type:"one", opts:[["840-1621"],["840-1543"]]},
+    {lbl:"Filter", type:"many", opts:[["550-0140",1,true]]}
+  ]},
+  {k:"brakes", t:"Brakes", s:"Pads, fluid", groups:[
+    {lbl:"Pads", type:"many", opts:[["739-0274",1,true],["739-0270",1,true]]},
+    {lbl:"Add-on", type:"many", opts:[["580-0363",1,false]]}
+  ]},
+  {k:"chain", t:"Chain & sprockets", s:"13T / 50T", groups:[
+    {lbl:"Chain (cut to fit your bike)", type:"one", opts:[["692-5620G"],["690-46120"]]},
+    {lbl:"Front sprocket", type:"many", opts:[["739-73313",1,true]]},
+    {lbl:"Rear sprocket", type:"one", opts:[["739-7319950B"],["739-73150B"]]},
+    {lbl:"Add-on", type:"many", opts:[["580-0400",1,false]]}
+  ], note:"Want different gearing? Say so in the notes and the shop will match it."},
+  {k:"tires", t:"Tires", s:"80/100-21 · 100/90-19", tires:true},
+  {k:"air", t:"Air filter", s:"Foam, pre-oiled", groups:[
+    {lbl:"Filter", type:"one", opts:[["715-2226X"],["739-0073"],["739-0072"]]}
+  ]},
+  {k:"susp", t:"Suspension service", s:"Forks, shock", susp:true},
+  {k:"issue", t:"Something's not right", s:"Tell us what's going on", issue:true, wide:true}
+];
+const TIRE_SETS = [
+  {k:"mx34", lbl:"Dunlop Geomax MX34", f:"873-0785", r:"873-0793"},
+  {k:"mx54", lbl:"Dunlop Geomax MX54", f:"873-1646", r:"873-1654"},
+  {k:"sc6",  lbl:"Michelin Starcross 6 MS", f:"87-94619", r:"87-94614"},
+  {k:"shk",  lbl:"Shinko 524 / 525", f:"87-4320", r:"87-4327"}
+];
+
+/* ---- State ---- */
+const S = { on:new Set(), pick:{}, tick:{}, tire:{set:"mx34", f:true, r:true}, susp:"both", issue:"", photo:null, notes:"", how:"pickup", day:null, phone:REC.phone };
+const $ = id => document.getElementById(id);
+const money = n => "$" + n.toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bike = `${REC.year} ${REC.make} ${REC.model}`;
+
+/* ---- Header ---- */
+$("hi").textContent = `Hi ${REC.first}, here's your`;
+$("model").innerHTML = `${REC.year} ${esc(REC.make)} <em>${esc(REC.model)}</em>`;
+$("fLast").textContent = REC.lastVisit;
+$("fHrs").textContent = REC.hours.toFixed(1);
+const sinceOil = REC.hours - REC.hoursAtOil;
+$("fOil").textContent = sinceOil.toFixed(1) + " hrs ago";
+$("fBike").textContent = bike;
+const NUDGES = [];
+if (sinceOil >= REC.oilEvery) NUDGES.push({k:"oil", b:"Oil change is due", p:`${sinceOil.toFixed(0)} hours since the last one. Every ${REC.oilEvery} hours is recommended.`});
+if (REC.rearPads <= 40) NUDGES.push({k:"brakes", b:"Rear brake pads", p:`At ${REC.rearPads}% at your last check-in.`});
+
+function renderNudges(){
+  $("nudges").innerHTML = NUDGES.map(n => `<button type="button" class="nudge${S.on.has(n.k) ? " on" : ""}" data-k="${n.k}"><p><b>${esc(n.b)}</b>${esc(n.p)}</p><span>${S.on.has(n.k) ? "Added ✓" : "Add"}</span></button>`).join("");
+  $("nudges").querySelectorAll(".nudge").forEach(b => b.onclick = () => { if (!S.on.has(b.dataset.k)) toggle(b.dataset.k); else document.querySelector(`.kit[data-k="${b.dataset.k}"]`)?.scrollIntoView({behavior:"smooth", block:"center"}); });
+}
+
+/* ---- Tiles ---- */
+function renderTiles(){
+  $("tiles").innerHTML = SVC.map(s => `<button type="button" class="tile${s.wide ? " wide" : ""}" data-k="${s.k}" aria-pressed="${S.on.has(s.k)}"><b>${esc(s.t)}</b><small>${esc(s.s)}</small></button>`).join("");
+  $("tiles").querySelectorAll(".tile").forEach(b => b.onclick = () => toggle(b.dataset.k));
+}
+function toggle(k){
+  const was = S.on.has(k);
+  was ? S.on.delete(k) : S.on.add(k);
+  if (!was) initKit(k);
+  renderAll();
+  if (!was) setTimeout(() => document.querySelector(`.kit[data-k="${k}"]`)?.scrollIntoView({behavior:"smooth", block:"start"}), 30);
+}
+function initKit(k){
+  const s = SVC.find(x => x.k === k);
+  (s.groups || []).forEach((g, gi) => {
+    const id = k + gi;
+    if (g.type === "one" && !S.pick[id]) S.pick[id] = g.opts[0][0];
+    if (g.type === "many" && !S.tick[id]) S.tick[id] = new Set(g.opts.filter(o => o[2]).map(o => o[0]));
+  });
+}
+
+/* ---- Kit cards ---- */
+function optRow(sku, name, type, checked){
+  const p = P[sku];
+  const stock = p.q >= 10 ? `<small>In stock</small>` : `<small class="low">Only ${p.q} left</small>`;
+  return `<label class="opt"><input type="${type}" name="${name}" value="${sku}"${checked ? " checked" : ""}>
+    <img src="${IMG + p.img}" alt="" loading="lazy"><span class="nm"><b>${esc(p.n)}</b><em>${esc(p.b)} · #${sku}</em></span>
+    <span class="pr">${money(p.lp)}${stock}</span></label>`;
+}
+function renderKits(){
+  const order = SVC.map(s => s.k).filter(k => S.on.has(k));
+  $("kits").innerHTML = order.map(k => {
+    const s = SVC.find(x => x.k === k);
+    let body = "";
+    if (s.groups) body = s.groups.map((g, gi) => {
+      const id = k + gi;
+      return `<div class="lbl">${esc(g.lbl)}</div>` + g.opts.map(o => g.type === "one"
+        ? optRow(o[0], id, "radio", S.pick[id] === o[0])
+        : optRow(o[0], id, "checkbox", S.tick[id].has(o[0]))).join("");
+    }).join("") + (s.note ? `<p class="note">${esc(s.note)}</p>` : "");
+    if (s.tires) {
+      const set = TIRE_SETS.find(t => t.k === S.tire.set);
+      body = `<div class="lbl">Which tires?</div>
+        <div class="seg" data-tw>${[["f","Front"],["r","Rear"],["b","Both"]].map(([v,l]) => `<button type="button" data-tw="${v}" aria-pressed="${(v==="b"&&S.tire.f&&S.tire.r)||(v==="f"&&S.tire.f&&!S.tire.r)||(v==="r"&&S.tire.r&&!S.tire.f)}">${l}</button>`).join("")}</div>
+        <div class="lbl">Brand</div>` + TIRE_SETS.map(t => {
+          const tot = (S.tire.f ? P[t.f].lp : 0) + (S.tire.r ? P[t.r].lp : 0);
+          const low = Math.min(S.tire.f ? P[t.f].q : 999, S.tire.r ? P[t.r].q : 999);
+          return `<label class="opt"><input type="radio" name="tireset" value="${t.k}"${t.k === S.tire.set ? " checked" : ""}>
+            <img src="${IMG + P[S.tire.r ? t.r : t.f].img}" alt="" loading="lazy"><span class="nm"><b>${esc(t.lbl)}</b><em>${S.tire.f ? "80/100-21" : ""}${S.tire.f && S.tire.r ? " + " : ""}${S.tire.r ? "100/90-19" : ""}</em></span>
+            <span class="pr">${money(tot)}${low >= 10 ? "<small>In stock</small>" : `<small class="low">Only ${low} left</small>`}</span></label>`;
+        }).join("") + `<p class="note">Tubes, rim locks and mounting: the shop will quote them if you book it in.</p>`;
+    }
+    if (s.susp) {
+      body = `<div class="lbl">What needs service?</div>
+        <div class="seg">${[["forks","Forks"],["shock","Shock"],["both","Both"]].map(([v,l]) => `<button type="button" data-susp="${v}" aria-pressed="${S.susp===v}">${l}</button>`).join("")}</div>
+        <p class="note">Includes oil, seals as needed and a setup check for your weight and riding. The shop quotes labor before starting.</p>`;
+    }
+    if (s.issue) {
+      body = `<div class="lbl">What's going on?</div>
+        <textarea id="issueTx" placeholder="Example: rear brake squeals and the lever feels soft">${esc(S.issue)}</textarea>
+        <div class="photo"><label for="photoIn">Add a photo</label><input type="file" id="photoIn" accept="image/*">${S.photo ? `<img src="${S.photo}" alt="Your photo">` : ""}</div>`;
+    }
+    return `<div class="kit" data-k="${k}"><header><b>${esc(s.t)}</b><button type="button" data-rm="${k}">Remove</button></header><div class="body">${body}</div></div>`;
+  }).join("") + (order.length ? `<div><div class="lbl" style="font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 8px">Anything else? (optional)</div><textarea id="notesTx" placeholder="Gearing, colors, a ride you're prepping for…" style="min-height:64px">${esc(S.notes)}</textarea></div>` : "");
+
+  // wire up
+  $("kits").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => toggle(b.dataset.rm));
+  $("kits").querySelectorAll("input[type=radio]").forEach(i => i.onchange = () => { if (i.name === "tireset") S.tire.set = i.value; else S.pick[i.name] = i.value; renderKits(); renderBar(); });
+  $("kits").querySelectorAll("input[type=checkbox]").forEach(i => i.onchange = () => { const t = S.tick[i.name]; i.checked ? t.add(i.value) : t.delete(i.value); renderBar(); });
+  $("kits").querySelectorAll("[data-tw]").forEach(b => { if (!b.dataset.tw || b.tagName !== "BUTTON") return; b.onclick = () => { const v = b.dataset.tw; S.tire.f = v !== "r"; S.tire.r = v !== "f"; renderKits(); renderBar(); }; });
+  $("kits").querySelectorAll("[data-susp]").forEach(b => b.onclick = () => { S.susp = b.dataset.susp; renderKits(); renderBar(); });
+  const it = $("issueTx"); if (it) it.oninput = () => { S.issue = it.value; renderBar(); };
+  const nt = $("notesTx"); if (nt) nt.oninput = () => { S.notes = nt.value; };
+  const ph = $("photoIn"); if (ph) ph.onchange = () => { const f = ph.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { S.photo = r.result; renderKits(); }; r.readAsDataURL(f); };
+}
+
+/* ---- What's in the request ---- */
+function lines(){
+  const out = [];  // {svc, sku?, txt, price}
+  for (const s of SVC) {
+    if (!S.on.has(s.k)) continue;
+    if (s.groups) s.groups.forEach((g, gi) => {
+      const id = s.k + gi;
+      const skus = g.type === "one" ? [S.pick[id]] : [...S.tick[id]];
+      skus.forEach(sku => out.push({svc:s.t, sku, txt:`${P[sku].b} ${P[sku].n}`, price:P[sku].lp, q:P[sku].q}));
+    });
+    if (s.tires) {
+      const t = TIRE_SETS.find(x => x.k === S.tire.set);
+      if (S.tire.f) out.push({svc:s.t, sku:t.f, txt:`${P[t.f].b} ${P[t.f].n}`, price:P[t.f].lp, q:P[t.f].q});
+      if (S.tire.r) out.push({svc:s.t, sku:t.r, txt:`${P[t.r].b} ${P[t.r].n}`, price:P[t.r].lp, q:P[t.r].q});
+    }
+    if (s.susp) out.push({svc:s.t, txt:`Suspension service: ${({forks:"forks",shock:"shock",both:"forks and shock"})[S.susp]}`, price:0});
+    if (s.issue) out.push({svc:s.t, txt:`Problem: ${S.issue.trim() || "(see photo / call me)"}${S.photo ? " [photo attached]" : ""}`, price:0});
+  }
+  return out;
+}
+
+/* ---- Delivery ---- */
+function renderHow(){
+  $("how").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.how === S.how));
+  $("dayWrap").hidden = S.how !== "service";
+  $("pickNote").hidden = S.how !== "pickup";
+  const d0 = new Date(); const days = [];
+  for (let i = 1; days.length < 7; i++) { const d = new Date(d0); d.setDate(d0.getDate() + i); if (d.getDay() !== 0) days.push(d); }
+  if (!S.day) S.day = days[0].toDateString();
+  $("days").innerHTML = days.map(d => `<button type="button" data-d="${d.toDateString()}" aria-pressed="${S.day === d.toDateString()}"><small>${d.toLocaleDateString("en-US",{weekday:"short"})}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("en-US",{month:"short"})}</small></button>`).join("");
+  $("days").querySelectorAll("button").forEach(b => b.onclick = () => { S.day = b.dataset.d; renderHow(); });
+}
+$("how").querySelectorAll("button").forEach(b => b.onclick = () => { S.how = b.dataset.how; renderHow(); renderBar(); });
+
+/* ---- Contact ---- */
+const fmtPhone = p => p.replace(/\D/g,"").replace(/^1/,"").replace(/(\d{3})(\d{3})(\d{4}).*/, "($1) $2-$3");
+function renderPhone(){ $("masked").textContent = "(•••) •••-" + S.phone.replace(/\D/g,"").slice(-4); }
+$("chgPhone").onclick = () => { $("phoneShow").hidden = true; const i = $("phoneIn"); i.hidden = false; i.value = ""; i.focus(); };
+$("phoneIn").oninput = e => { S.phone = e.target.value.replace(/\D/g,"") || REC.phone; renderBar(); };
+
+/* ---- Bar + send ---- */
+function renderBar(){
+  const L = lines(), parts = L.filter(l => l.sku), tot = parts.reduce((a, l) => a + l.price, 0);
+  const n = S.on.size;
+  $("howSec").hidden = $("contactSec").hidden = !n;
+  if (!n) { $("sumTot").textContent = "Pick a service"; $("sumTxt").textContent = "Tap what your bike needs"; }
+  else {
+    $("sumTot").textContent = parts.length ? `${money(tot)} in parts` : `${n} request${n > 1 ? "s" : ""}`;
+    $("sumTxt").textContent = `${parts.length} part${parts.length === 1 ? "" : "s"}${S.how === "service" ? " · plus install, quoted by the shop" : " · list price, shop confirms"}`;
+  }
+  const phoneOk = S.phone.replace(/\D/g,"").length >= 10;
+  $("send").disabled = !n || !phoneOk || (S.on.size === 1 && S.on.has("issue") && !S.issue.trim() && !S.photo);
+}
+function dealerText(){
+  const L = lines(), parts = L.filter(l => l.sku), tot = parts.reduce((a, l) => a + l.price, 0);
+  const dayTxt = S.day ? new Date(S.day).toLocaleDateString("en-US",{weekday:"long", month:"short", day:"numeric"}) : "";
+  let t = `TAPLOG REQUEST · tag ${REC.tag}\n${REC.first} ${REC.last} · ${bike}\nText: ${fmtPhone(S.phone)}\n\n`;
+  L.forEach(l => { t += l.sku ? `• ${l.txt} (#${l.sku}) ${money(l.price)}${l.q >= 3 ? " · in stock at WPS" : ""}\n` : `• ${l.txt}\n`; });
+  if (parts.length) t += `\nParts total: ${money(tot)} (list)\n`;
+  t += S.how === "service" ? `\nWants: SERVICE · prefers ${dayTxt}\n` : `\nWants: PARTS PICKUP\n`;
+  if (S.notes.trim()) t += `Notes: ${S.notes.trim()}\n`;
+  t += `\nOK to text about this request: ${$("cUpd").checked ? "YES" : "NO, call instead"}\nOK to text offers: ${$("cMkt").checked ? "YES (opted in " + new Date().toLocaleDateString("en-US") + ")" : "no"}`;
+  return t;
+}
+$("send").onclick = () => {
+  const t = dealerText();
+  $("dealerMsg").textContent = t;
+  $("doneTxt").textContent = `Your request for your ${bike} went to Generation MX.`;
+  $("smsBtn").href = "sms:?&body=" + encodeURIComponent(t);
+  $("form").hidden = true; $("bar").hidden = true; $("done").hidden = false;
+  window.scrollTo(0, 0);
+};
+$("backBtn").onclick = () => { $("form").hidden = false; $("bar").hidden = false; $("done").hidden = true; };
+
+function renderAll(){ renderNudges(); renderTiles(); renderKits(); renderBar(); }
+renderPhone(); renderHow(); renderAll();
+</script>
+</body>
+</html>

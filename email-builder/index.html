@@ -408,11 +408,13 @@ function subject(){
   return (list ? list + " parts" : "New parts") + ` for your ${state.bike.year} ${state.bike.model}, available now`;
 }
 
+// Keep only what belongs in a phone number (drops stray characters like a typed "$").
+function cleanPhone(v){ return String(v || "").replace(/[^0-9()+.\-\s]/g, "").replace(/\s+/g, " ").trim(); }
 function buildEmail(){
   if (!state.bike || (!state.sel.size && !state.extra.length)) return "";
   const C = COLORS[state.bike.make] || DEFAULT_COLOR, DARK = "#111827", F = "font-family:Arial,Helvetica,sans-serif;";
   const showPrice = $("showPrice").checked;
-  const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
+  const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc(cleanPhone($("dPhone").value) || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
   const useGreet = $("useGreet").checked;
   const ud = showPrice ? usedDiscs() : [], d = ud.length ? Math.max(...ud) : 0, mixed = ud.length > 1, dTxt = d ? (mixed ? "up to " + d + "%" : d + "%") : "";
   syncDiscText(dTxt);
@@ -445,7 +447,7 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
   const exBrands = [...new Set(exList.map(x => x.b))], allBrands = [...new Set([...state.picked, ...exBrands])];
   const allSkus = [...state.picked].flatMap(b => ranked(b).filter(it => state.sel.has(it.s)).map(it => it.s)).concat(exList.map(x => x.s));
   const qBase = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html?" + new URLSearchParams({
-    d: $("dName").value.trim(), e: dEmail, p: $("dPhone").value.trim(), a: $("dAddr").value.trim(),
+    d: $("dName").value.trim(), e: dEmail, p: cleanPhone($("dPhone").value), a: $("dAddr").value.trim(),
     bk: bikeName(), mk: state.bike.make, s: allSkus.join(","), c: C.replace("#",""),
     pr: showPrice ? "1" : "0", dc: String(discPct()),
     map: allBrands.filter(b => isMAP(b)).join(","),
@@ -475,12 +477,15 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
 ${greetBlock}
 ${body}
 <tr><td align="center" style="padding:26px 16px;">
-${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:12px;"><tr><td style="background:#0e0e0e;"><a href="${qUrl("")}" style="display:block;padding:16px 30px;${F}font-size:29px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">${showPrice?"Pick your parts &amp; reserve":"Pick your parts &amp; request a quote"}</a></td></tr></table>
-<div style="${F}font-size:25px;color:#6b7280;margin-bottom:14px;">or</div>`:""}
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C};padding:16px 30px;${F}font-size:29px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Call ${telLink(dp, "#ffcc00")} ${showPrice?"to order":"for pricing"}</td></tr></table>
-<div style="${F}font-size:25px;color:#6b7280;margin-top:10px;">Pick up in store, or we can ship it to you.</div>
+${qOK?`<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;margin:0 auto 12px;"><tr><td align="center" style="background:#0e0e0e;text-align:center;"><a href="${qUrl("")}" style="display:block;padding:18px 16px;${F}font-size:26px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">${showPrice?"Pick your parts &amp; reserve":"Pick your parts &amp; request a quote"}</a></td></tr></table>
+<div style="${F}font-size:25px;color:#6b7280;margin-bottom:14px;text-align:center;">or</div>`:""}
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;margin:0 auto;"><tr><td align="center" style="background:${C};padding:20px 16px 18px;${F}text-align:center;color:#ffffff;">
+<div style="font-size:40px;font-weight:900;letter-spacing:1px;line-height:1.1;">${telLink(dp, "#ffcc00")}</div>
+<div style="font-size:22px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#ffffff;margin-top:8px;">${showPrice?"Call to order":"Call for pricing"}</div>
+</td></tr></table>
+<div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
-<tr><td style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;">
+<tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
 ${dn} · ${da} · ${dp}<br>${showPrice?(d?(mixed?"Discounted prices are shown as a percent off MSRP for this offer. ":"Discounted prices are "+d+"% off MSRP for this offer. ")+"MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
 </td></tr></table></td></tr></table>`;
 }

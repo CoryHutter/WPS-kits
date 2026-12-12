@@ -90,6 +90,8 @@ section{padding:26px 20px 6px}
 .opt .pr{text-align:right;font-weight:600;font-size:14.5px;white-space:nowrap}
 .opt .pr small{display:block;font:500 10.5px/1.3 var(--mono);letter-spacing:.04em;color:var(--good);text-transform:uppercase}
 .opt .pr small.low{color:#a86400}
+.opt .pr s{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.opt .pr small.off{color:var(--red)}
 .seg{display:flex;border:1px solid var(--black)}
 .seg button{flex:1;border:0;border-right:1px solid var(--black);background:var(--paper);padding:10px 6px;font-weight:600;font-size:14px;cursor:pointer}
 .seg button:last-child{border-right:0}
@@ -196,7 +198,7 @@ footer.fine b{color:var(--ink)}
 
     <footer class="fine">
       Parts are matched to your <b id="fBike"></b>. The shop double-checks fit, price and stock before ordering anything, so nothing is charged until you say yes.<br><br>
-      Demo page · sample customer · parts, list prices and stock from WPS, updated <span id="upd">Dec 11, 2026</span>.
+      Demo page · sample customer · parts and stock from WPS; prices are list price less each brand's allowed online discount, updated <span id="upd">Dec 11, 2026</span>.
     </footer>
   </main>
 
@@ -253,10 +255,21 @@ const P = {
   "87-94614": {b:"Michelin", n:"Starcross 6 Medium Soft Rear 100/90-19", lp:138.95, q:17, img:"a9dd-61c0f985608dc.jpg"},
   "87-4320": {b:"Shinko", n:"524 Series Front 80/100-21", lp:124.95, q:95, img:"8316-572a91509b1b4.jpg"},
   "87-4327": {b:"Shinko", n:"525 Series Rear 100/90-19", lp:144.95, q:7, img:"c44f-572a9150ee9e0.jpg"},
+  "22-51482": {b:"All Balls", n:"Front Wheel Bearing & Seal Kit", lp:35.37, q:50, img:"de05-572a5b20525bb.jpg"},
   "715-2226X": {b:"Twin Air", n:"Pre-Oiled Foam Air Filter", lp:43.95, q:92, img:"8b19-63ed7c7508c4c.jpg"},
   "739-0073": {b:"RFX", n:"Pre-Oiled Air Filter", lp:32.99, q:100, img:"3b72-6939e4044723f.png"},
   "739-0072": {b:"RFX", n:"Air Filter (dry, oil it yourself)", lp:25.99, q:100, img:"2b06-6939e404ade8d.png"}
 };
+
+/* ---- Online discount allowed per brand (percent off list) ----
+   Each brand sets the most it can be discounted online; big online retailers follow these.
+   Brands not listed show at list price. */
+const BRAND_DISC = {
+  "All Balls": 10,
+  "Dunlop": 0   // TODO: Dunlop's allowed online discount
+};
+const disc = sku => BRAND_DISC[P[sku].b] || 0;
+const price = sku => Math.round(P[sku].lp * (1 - disc(sku) / 100) * 100) / 100;
 
 /* ---- Services and their kits ----
    type "one": pick one option per group. type "many": tick any. */
@@ -290,7 +303,7 @@ const TIRE_SETS = [
 ];
 
 /* ---- State ---- */
-const S = { on:new Set(), pick:{}, tick:{}, tire:{set:"mx34", f:true, r:true}, susp:"both", issue:"", photo:null, notes:"", how:"pickup", day:null, phone:REC.phone };
+const S = { on:new Set(), pick:{}, tick:{}, tire:{set:"mx34", f:true, r:true}, tireAdd:false, susp:"both", issue:"", photo:null, notes:"", how:"pickup", day:null, phone:REC.phone };
 const $ = id => document.getElementById(id);
 const money = n => "$" + n.toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -335,12 +348,16 @@ function initKit(k){
 }
 
 /* ---- Kit cards ---- */
+function priceHtml(sku){
+  const d = disc(sku);
+  return d ? `<s>${money(P[sku].lp)}</s>${money(price(sku))}<small class="off">${d}% off</small>` : money(P[sku].lp);
+}
 function optRow(sku, name, type, checked){
   const p = P[sku];
   const stock = p.q >= 10 ? `<small>In stock</small>` : `<small class="low">Only ${p.q} left</small>`;
   return `<label class="opt"><input type="${type}" name="${name}" value="${sku}"${checked ? " checked" : ""}>
     <img src="${IMG + p.img}" alt="" loading="lazy"><span class="nm"><b>${esc(p.n)}</b><em>${esc(p.b)} · #${sku}</em></span>
-    <span class="pr">${money(p.lp)}${stock}</span></label>`;
+    <span class="pr">${priceHtml(sku)}${stock}</span></label>`;
 }
 function renderKits(){
   const order = SVC.map(s => s.k).filter(k => S.on.has(k));
@@ -358,12 +375,13 @@ function renderKits(){
       body = `<div class="lbl">Which tires?</div>
         <div class="seg" data-tw>${[["f","Front"],["r","Rear"],["b","Both"]].map(([v,l]) => `<button type="button" data-tw="${v}" aria-pressed="${(v==="b"&&S.tire.f&&S.tire.r)||(v==="f"&&S.tire.f&&!S.tire.r)||(v==="r"&&S.tire.r&&!S.tire.f)}">${l}</button>`).join("")}</div>
         <div class="lbl">Brand</div>` + TIRE_SETS.map(t => {
-          const tot = (S.tire.f ? P[t.f].lp : 0) + (S.tire.r ? P[t.r].lp : 0);
+          const tot = (S.tire.f ? price(t.f) : 0) + (S.tire.r ? price(t.r) : 0);
+          const full = (S.tire.f ? P[t.f].lp : 0) + (S.tire.r ? P[t.r].lp : 0);
           const low = Math.min(S.tire.f ? P[t.f].q : 999, S.tire.r ? P[t.r].q : 999);
           return `<label class="opt"><input type="radio" name="tireset" value="${t.k}"${t.k === S.tire.set ? " checked" : ""}>
             <img src="${IMG + P[S.tire.r ? t.r : t.f].img}" alt="" loading="lazy"><span class="nm"><b>${esc(t.lbl)}</b><em>${S.tire.f ? "80/100-21" : ""}${S.tire.f && S.tire.r ? " + " : ""}${S.tire.r ? "100/90-19" : ""}</em></span>
-            <span class="pr">${money(tot)}${low >= 10 ? "<small>In stock</small>" : `<small class="low">Only ${low} left</small>`}</span></label>`;
-        }).join("") + `<p class="note">Tubes, rim locks and mounting: the shop will quote them if you book it in.</p>`;
+            <span class="pr">${full > tot ? `<s>${money(full)}</s>` : ""}${money(tot)}${low >= 10 ? "<small>In stock</small>" : `<small class="low">Only ${low} left</small>`}</span></label>`;
+        }).join("") + `<div class="lbl">While the wheels are off</div>` + optRow("22-51482", "tireAdd", "checkbox", S.tireAdd) + `<p class="note">Tubes, rim locks and mounting: the shop will quote them if you book it in.</p>`;
     }
     if (s.susp) {
       body = `<div class="lbl">What needs service?</div>
@@ -381,7 +399,7 @@ function renderKits(){
   // wire up
   $("kits").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => toggle(b.dataset.rm));
   $("kits").querySelectorAll("input[type=radio]").forEach(i => i.onchange = () => { if (i.name === "tireset") S.tire.set = i.value; else S.pick[i.name] = i.value; renderKits(); renderBar(); });
-  $("kits").querySelectorAll("input[type=checkbox]").forEach(i => i.onchange = () => { const t = S.tick[i.name]; i.checked ? t.add(i.value) : t.delete(i.value); renderBar(); });
+  $("kits").querySelectorAll("input[type=checkbox]").forEach(i => i.onchange = () => { if (i.name === "tireAdd") { S.tireAdd = i.checked; renderBar(); return; } const t = S.tick[i.name]; i.checked ? t.add(i.value) : t.delete(i.value); renderBar(); });
   $("kits").querySelectorAll("[data-tw]").forEach(b => { if (!b.dataset.tw || b.tagName !== "BUTTON") return; b.onclick = () => { const v = b.dataset.tw; S.tire.f = v !== "r"; S.tire.r = v !== "f"; renderKits(); renderBar(); }; });
   $("kits").querySelectorAll("[data-susp]").forEach(b => b.onclick = () => { S.susp = b.dataset.susp; renderKits(); renderBar(); });
   const it = $("issueTx"); if (it) it.oninput = () => { S.issue = it.value; renderBar(); };
@@ -397,12 +415,12 @@ function lines(){
     if (s.groups) s.groups.forEach((g, gi) => {
       const id = s.k + gi;
       const skus = g.type === "one" ? [S.pick[id]] : [...S.tick[id]];
-      skus.forEach(sku => out.push({svc:s.t, sku, txt:`${P[sku].b} ${P[sku].n}`, price:P[sku].lp, q:P[sku].q}));
+      skus.forEach(sku => out.push({svc:s.t, sku, txt:`${P[sku].b} ${P[sku].n}`, price:price(sku), q:P[sku].q}));
     });
     if (s.tires) {
       const t = TIRE_SETS.find(x => x.k === S.tire.set);
-      if (S.tire.f) out.push({svc:s.t, sku:t.f, txt:`${P[t.f].b} ${P[t.f].n}`, price:P[t.f].lp, q:P[t.f].q});
-      if (S.tire.r) out.push({svc:s.t, sku:t.r, txt:`${P[t.r].b} ${P[t.r].n}`, price:P[t.r].lp, q:P[t.r].q});
+      for (const sku of [S.tire.f && t.f, S.tire.r && t.r, S.tireAdd && "22-51482"].filter(Boolean))
+        out.push({svc:s.t, sku, txt:`${P[sku].b} ${P[sku].n}`, price:price(sku), q:P[sku].q});
     }
     if (s.susp) out.push({svc:s.t, txt:`Suspension service: ${({forks:"forks",shock:"shock",both:"forks and shock"})[S.susp]}`, price:0});
     if (s.issue) out.push({svc:s.t, txt:`Problem: ${S.issue.trim() || "(see photo / call me)"}${S.photo ? " [photo attached]" : ""}`, price:0});
@@ -437,7 +455,7 @@ function renderBar(){
   if (!n) { $("sumTot").textContent = "Pick a service"; $("sumTxt").textContent = "Tap what your bike needs"; }
   else {
     $("sumTot").textContent = parts.length ? `${money(tot)} in parts` : `${n} request${n > 1 ? "s" : ""}`;
-    $("sumTxt").textContent = `${parts.length} part${parts.length === 1 ? "" : "s"}${S.how === "service" ? " · plus install, quoted by the shop" : " · list price, shop confirms"}`;
+    $("sumTxt").textContent = `${parts.length} part${parts.length === 1 ? "" : "s"}${S.how === "service" ? " · plus install, quoted by the shop" : " · shop confirms before ordering"}`;
   }
   const phoneOk = S.phone.replace(/\D/g,"").length >= 10;
   $("send").disabled = !n || !phoneOk || (S.on.size === 1 && S.on.has("issue") && !S.issue.trim() && !S.photo);
@@ -446,8 +464,8 @@ function dealerText(){
   const L = lines(), parts = L.filter(l => l.sku), tot = parts.reduce((a, l) => a + l.price, 0);
   const dayTxt = S.day ? new Date(S.day).toLocaleDateString("en-US",{weekday:"long", month:"short", day:"numeric"}) : "";
   let t = `TAPLOG REQUEST · tag ${REC.tag}\n${REC.first} ${REC.last} · ${bike}\nText: ${fmtPhone(S.phone)}\n\n`;
-  L.forEach(l => { t += l.sku ? `• ${l.txt} (#${l.sku}) ${money(l.price)}${l.q >= 3 ? " · in stock at WPS" : ""}\n` : `• ${l.txt}\n`; });
-  if (parts.length) t += `\nParts total: ${money(tot)} (list)\n`;
+  L.forEach(l => { t += l.sku ? `• ${l.txt} (#${l.sku}) ${money(l.price)}${disc(l.sku) ? ` (${disc(l.sku)}% off list ${money(P[l.sku].lp)})` : ""}${l.q >= 3 ? " · in stock at WPS" : ""}\n` : `• ${l.txt}\n`; });
+  if (parts.length) t += `\nParts total: ${money(tot)}\n`;
   t += S.how === "service" ? `\nWants: SERVICE · prefers ${dayTxt}\n` : `\nWants: PARTS PICKUP\n`;
   if (S.notes.trim()) t += `Notes: ${S.notes.trim()}\n`;
   t += `\nOK to text about this request: ${$("cUpd").checked ? "YES" : "NO, call instead"}\nOK to text offers: ${$("cMkt").checked ? "YES (opted in " + new Date().toLocaleDateString("en-US") + ")" : "no"}`;

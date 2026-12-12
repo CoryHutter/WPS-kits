@@ -62,6 +62,8 @@
   .xitem { display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
   .xitem img { width:56px; height:56px; object-fit:contain; background:#fff; }
   .xitem b { display:block; font-size:14px; } .xitem em { display:block; font-style:normal; font-size:12px; color:var(--mute); margin-top:2px; }
+  #searchResults .xitem { cursor:pointer; } #searchResults .xitem:hover { background:#fafafa; }
+  #searchResults .fitb { display:inline-block; background:var(--ink); color:#fff; font-size:10px; font-weight:800; letter-spacing:.08em; padding:2px 5px; margin-left:4px; vertical-align:1px; }
   .xitem button { background:#fff; border:2px solid var(--ink); font:inherit; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:8px 10px; cursor:pointer; }
   .btn.sec { background:#fff; color:var(--ink); border-left:0; font-weight:700; }
   #msg { font-size:13px; font-weight:700; margin-left:14px; }
@@ -115,9 +117,10 @@
 
     <div class="panel" id="addPanel" hidden>
       <h2>Add parts</h2>
-        <label class="f" for="addSku">Add any part by WPS part #</label>
-        <div class="addrow"><input type="text" id="addSku" placeholder="e.g. 960-2514" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="btn" id="addBtn" type="button">Add</button></div>
-        <div class="note" id="addMsg">Pulls the photo, name, price and stock from WPS. Parts that aren't on this bike's fitment list show as "Recommended" instead of "Fits your bike".</div>
+        <label class="f" for="addSku">Search any WPS part, by description or part #</label>
+        <div class="addrow"><input type="search" id="addSku" placeholder="e.g. brake pads, fly helmet or 960-2514" autocomplete="off" enterkeyhint="search"><button class="btn" id="addBtn" type="button">Add</button></div>
+        <div class="note" id="addMsg">Type a few words or a part number. Parts that fit this bike are listed first. Parts that aren't on this bike's fitment list show as "Recommended" in the email instead of "Fits your bike".</div>
+        <div id="searchResults"></div>
         <div id="extraList"></div>
     </div>
 
@@ -495,17 +498,45 @@ async function findSku(raw){
   const row = (await SKU_CHUNKS[f])[k];
   return row ? Object.assign({}, row, { x:1 }) : null;
 }
-async function addPart(){
-  const raw = $("addSku").value.trim(), msg = $("addMsg");
+async function addPart(raw){
+  raw = (raw !== undefined ? raw : $("addSku").value).trim(); const msg = $("addMsg");
   if (!state.bike) { msg.textContent = "Pick a bike first."; return; }
-  if (!raw) { msg.textContent = "Type a WPS part number, like 960-2514."; return; }
-  msg.textContent = "Looking up " + raw + "…";
+  if (!raw) { msg.textContent = "Type a description or a WPS part number."; return; }
   const it = await findSku(raw);
-  if (!it) { msg.innerHTML = '<span class="warn">' + esc(raw) + " wasn't found.</span> Check the number. Brand-new or discontinued parts may not be listed yet."; return; }
+  if (!it) { await runSearch(raw, true); return; }
   if (state.extra.some(x => x.s === it.s) || (state.picked.has(it.b) && state.sel.has(it.s))) { msg.textContent = it.s + " is already in the email."; return; }
-  state.extra.push(it); $("addSku").value = "";
+  state.extra.push(it); $("addSku").value = ""; $("searchResults").innerHTML = "";
   msg.textContent = "Added " + itemTitle(it) + (it.fit ? " (fits this bike)." : " (shows as Recommended).");
   renderExtras(); render();
+}
+// ---- Search by description (whole WPS catalog, loaded the first time someone searches) ----
+let SEARCH = null;
+function loadSearch(){
+  if (!SEARCH) SEARCH = fetch("data/search.txt").then(r => r.ok ? r.text() : "").then(txt => {
+    const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t");
+    return lines.map(l => { const [s, bi, n, p, q] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p: p || "", q: +q || 0 };
+      it.h = (s + " " + brandName(b) + " " + b + " " + n + " " + (p || "") + " " + (b === "YOSHIMURA" ? itemTitle(it) : "")).toLowerCase(); return it; });
+  }).catch(() => []);
+  return SEARCH;
+}
+let searchSeq = 0;
+async function runSearch(q, fromButton){
+  const seq = ++searchSeq, box = $("searchResults"), msg = $("addMsg");
+  const words = q.toLowerCase().replace(/[^a-z0-9.\/" -]+/g, " ").split(/\s+/).filter(w => w.length > 1 || /\d/.test(w));
+  if (!words.length || q.trim().length < 3) { box.innerHTML = ""; return; }
+  msg.textContent = "Searching…";
+  const all = await loadSearch(); if (seq !== searchSeq) return;
+  const fits = new Set(state.items.map(it => it.s)), qq = q.toLowerCase().trim();
+  const hits = [];
+  for (const it of all) { if (!words.every(w => it.h.includes(w))) continue; hits.push([(fits.has(it.s) ? 1000 : 0) + (it.q >= 3 ? 100 : it.q > 0 ? 40 : 0) + Math.min(30, Math.log10(1 + it.q) * 10) + (it.h.includes(qq) ? 50 : 0) + (state.picked.has(it.b) ? 20 : 0) - it.n.length / 100, it]); }
+  hits.sort((a, b) => b[0] - a[0]);
+  const top = hits.slice(0, 15).map(h => h[1]);
+  if (!top.length) { box.innerHTML = ""; msg.innerHTML = '<span class="warn">No parts match "' + esc(q) + '".</span> Try fewer or different words.'; return; }
+  const full = await Promise.all(top.map(t => findSku(t.s))); if (seq !== searchSeq) return;
+  const rows = full.filter(Boolean);
+  msg.textContent = hits.length > rows.length ? `Showing the top ${rows.length} of ${hits.length.toLocaleString()} matches. Add more words to narrow it down.` : `${rows.length} match${rows.length === 1 ? "" : "es"}. Tap one to add it.`;
+  box.innerHTML = rows.map(it => `<div class="xitem" data-add="${esc(it.s)}">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : "<span></span>"}<div><b>${esc(itemTitle(it))}${it.fit ? '<span class="fitb">FITS</span>' : ""}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}</em></div><button type="button">Add</button></div>`).join("");
+  box.querySelectorAll("[data-add]").forEach(el => el.onclick = () => addPart(el.dataset.add));
 }
 function renderExtras(){
   const el = $("extraList"); if (!el) return;
@@ -532,8 +563,10 @@ $("copyHtml").onclick = () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
   copy('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(subject()) + '</title></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
 };
-$("addBtn").onclick = addPart;
+$("addBtn").onclick = () => addPart();
 $("addSku").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addPart(); } };
+let searchTimer; $("addSku").oninput = () => { clearTimeout(searchTimer); const v = $("addSku").value; if (v.trim().length < 3) { $("searchResults").innerHTML = ""; return; } searchTimer = setTimeout(() => runSearch(v), 250); };
+$("addSku").onfocus = () => { if (state.bike) loadSearch(); };
 $("copyRich").onclick = async () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
   const plain = $("preview").innerText;

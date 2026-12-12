@@ -140,6 +140,7 @@ def sku_key(s):
 
 
 def write_sku_index(rows):
+    rows = list(rows)
     """Split parts into small files by the first 3 characters of the part # so a lookup loads ~one tiny file."""
     chunks = {}
     for r in rows:
@@ -155,10 +156,37 @@ def write_sku_index(rows):
     for f, m in chunks.items():
         (out / (f + ".json")).write_text(json.dumps(m, separators=(",", ":")))
     print(f"Part-number index: {sum(len(m) for m in chunks.values())} parts in {len(chunks)} files", flush=True)
+    write_search_index(rows)
+
+
+def write_search_index(rows):
+    """One small text file for searching by description: brands on line 1, then sku<TAB>brand#<TAB>name<TAB>product<TAB>stock."""
+    brands, lines, seen = [], [], set()
+    bidx = {}
+    clean = lambda t: re.sub(r"[\t\r\n]+", " ", str(t or "")).strip()
+    for r in rows:
+        sku = clean(r.get("s"))
+        if not sku or sku in seen:
+            continue
+        seen.add(sku)
+        b = clean(r.get("b"))
+        if b not in bidx:
+            bidx[b] = len(brands)
+            brands.append(b)
+        n, pr = clean(r.get("n")), clean(r.get("p"))
+        if pr and pr.lower() in n.lower():
+            pr = ""
+        lines.append(f"{sku}\t{bidx[b]}\t{n}\t{pr}\t{int(r.get('q') or 0)}")
+    (DATA / "search.txt").write_text("\t".join(brands) + "\n" + "\n".join(lines))
+    print(f"Search index: {len(lines)} parts", flush=True)
 
 
 def index_from_saved():
     rows = {}
+    if "--from-sku" in sys.argv and (DATA / "sku").exists():
+        for p in (DATA / "sku").glob("*.json"):
+            rows.update({r["s"]: r for r in json.loads(p.read_text()).values()})
+        return write_sku_index(rows.values())
     for p in (DATA / "m").glob("*.json"):
         for it in json.loads(p.read_text()):
             rows[it["s"]] = it

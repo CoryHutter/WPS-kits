@@ -55,6 +55,14 @@
 
 <script src="yoshi.js"></script>
 <script>
+function refLabel(r){
+  r = String(r || "").trim();
+  const m = r.match(/^(\d{4})-(\d{2})-(\d{2})\s*(.*)$/);
+  if (!m) return r ? r + " email" : "Quote link";
+  const mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1] || m[2];
+  return mo + " " + (+m[3]) + " email" + (m[4] ? " \u2013 " + m[4] : "");
+}
+
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -123,7 +131,7 @@ async function load(){
     <input type="hidden" name="Bike" value="${esc(P.bike)}">
     <div id="partFields"></div>
     <input type="hidden" name="Next-step" value="Call the customer to confirm stock, give the total with tax, and take payment by phone.">
-    <input type="hidden" name="Sent-from" value="Email ${esc(P.ref)}">
+    <input type="hidden" name="Came-from" value="${esc(refLabel(P.ref))}">
     <input type="hidden" name="_subject" id="subj">
     <input type="hidden" name="_cc" value="${CC}">
     <input type="hidden" name="_template" value="box">

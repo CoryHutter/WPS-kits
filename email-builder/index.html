@@ -23,7 +23,7 @@
   .step { font-family:"Archivo",Arial,sans-serif; font-size:44px; font-weight:900; line-height:.85; margin-right:14px; color:var(--ink); }
   .step::before { content:"0"; }
   label.f { display:block; font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--mute); margin:12px 0 6px; }
-  select, input[type=text], textarea { width:100%; font:inherit; font-size:16px; font-weight:600; padding:11px 12px; border:2px solid var(--ink); border-radius:0; background:#fff; color:var(--ink); }
+  select, input[type=text], input[type=tel], input[type=email], input[type=search], input[type=date], textarea { width:100%; font:inherit; font-size:16px; font-weight:600; padding:11px 12px; border:2px solid var(--ink); border-radius:0; background:#fff; color:var(--ink); }
   select:disabled { border-color:var(--line); color:#9a9a9a; }
   textarea { min-height:100px; font-weight:400; line-height:1.5; }
   .row3 { display:grid; grid-template-columns: 96px 1fr 1fr; gap:8px; }
@@ -144,6 +144,21 @@
   </section>
 
   <section>
+    <div class="panel" id="custPanel">
+      <h2>Send to a customer</h2>
+      <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label class="f" for="custName">First name</label><input type="text" id="custName" autocomplete="off" placeholder="Misty"></div>
+        <div><label class="f" for="custPhone">Cell</label><input type="tel" id="custPhone" autocomplete="off" placeholder="630-555-0100"></div>
+      </div>
+      <label class="f" for="custEmail">Email</label><input type="email" id="custEmail" autocomplete="off" placeholder="customer@email.com">
+      <div class="actions" style="margin-top:14px;">
+        <button class="btn" id="sendEmail" type="button">1 · Email</button>
+        <a class="btn" id="sendText" href="#" style="display:inline-flex;align-items:center;text-decoration:none;margin-left:8px;">2 · Text</a>
+        <button class="btn sec" id="custClear" type="button" style="margin-left:8px;border-left:2px solid var(--ink);">Next customer</button>
+      </div>
+      <div class="note" id="custNote">Type the customer's info once. Their name fills in "Hi [First Name]" in the email and the text. <b>1 · Email</b> copies the email and opens Mail with their address and subject filled in: paste and send. <b>2 · Text</b> opens Messages with their number and the text filled in: just send.</div>
+    </div>
+
     <div class="panel">
       <h2>Send</h2>
       <div class="actions">
@@ -426,7 +441,8 @@ function buildEmail(){
   const useGreet = $("useGreet").checked;
   const ud = showPrice ? usedDiscs() : [], d = ud.length ? Math.max(...ud) : 0, mixed = ud.length > 1, dTxt = d ? (mixed ? "up to " + d + "%" : d + "%") : "";
   syncDiscText(dTxt);
-  const fill = t => fillDisc(toTemplate(t).trim().replaceAll("[BIKE]", bikeName()), dTxt);
+  const cName = ($("custName") || {}).value ? $("custName").value.trim() : "";
+  const fill = t => { let x = fillDisc(toTemplate(t).trim().replaceAll("[BIKE]", bikeName()), dTxt); if (cName) x = x.replace(/\[first ?name\]/gi, cName); return x; };
   const greet = esc(fill($("greet").value));
   const intro = esc(fill($("intro").value)).replace(/\n/g, "<br>");
   const ownTag = /\[DISCOUNT\]/.test(toTemplate($("greet").value + " " + $("intro").value));
@@ -580,7 +596,7 @@ function render(){
   $("subjText").textContent = subject();
   if (!state.bike || !state.sel.size) $("offerText").textContent = "—";
   const html = buildEmail();
-  setTimeout(updSms, 0);
+  setTimeout(() => { updSms(); custUpd(); }, 0);
   $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 8 brands, or add parts by part number, to build the email." : "Choose a year, make and model to start."}</div>`;
 }
 function flash(t){ $("msg").textContent = t; setTimeout(()=>$("msg").textContent="", 2500); }
@@ -614,6 +630,33 @@ $("copyRich").onclick = async () => {
     sel.removeAllRanges();
   }
 };
+// ---- Send to a customer ----
+const isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+function custUpd(){
+  const n = $("custName").value.trim(), em = $("custEmail").value.trim(), ph = cleanPhone($("custPhone").value);
+  $("sendEmail").textContent = "1 · Email" + (n ? " " + n : "");
+  const t = smsText(), digits = ph.replace(/[^0-9+]/g, "");
+  $("sendText").textContent = "2 · Text" + (n ? " " + n : "");
+  $("sendText").href = t && digits.length >= 7 ? "sms:" + digits + (isApple ? "&" : "?") + "body=" + encodeURIComponent(t) : "#";
+  $("sendText").style.opacity = $("sendText").getAttribute("href") === "#" ? ".4" : "";
+  $("sendEmail").style.opacity = state.bike && /@/.test(em) ? "" : ".4";
+}
+async function copyEmailHtml(){
+  const html = buildEmail(); if (!html) return false;
+  try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([$("preview").innerText], { type: "text/plain" }) })]); return true; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($("preview")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} sel.removeAllRanges(); return ok; }
+}
+$("sendEmail").onclick = async () => {
+  const em = $("custEmail").value.trim();
+  if (!state.bike || !buildEmail()) return flash("Build an email first");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return flash("Add the customer's email");
+  const ok = await copyEmailHtml();
+  flash(ok ? "Email copied. Paste it into the message, then send." : "Copy didn't work here");
+  location.href = "mailto:" + encodeURIComponent(em) + "?subject=" + encodeURIComponent(subject());
+};
+$("sendText").onclick = e => { if ($("sendText").getAttribute("href") === "#") { e.preventDefault(); flash(state.bike ? ($("dEmail").value.trim() ? "Add the customer's cell number" : "Add the dealer's email to turn on texts") : "Build an email first"); } };
+$("custClear").onclick = () => { for (const k of ["custName","custEmail","custPhone"]) $(k).value = ""; render(); $("custName").focus(); };
+for (const k of ["custName","custEmail","custPhone"]) $(k).oninput = () => render();
 $("copySms").onclick = () => { const t = smsText(); if (t) copy(t, "Text message copied"); };
 $("openSms").onclick = e => { if ($("openSms").getAttribute("href") === "#") e.preventDefault(); };
 $("offerEnd").oninput = $("offerEnd").onchange = () => render();

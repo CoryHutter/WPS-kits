@@ -58,6 +58,11 @@
   .toggles input { width:20px; height:20px; accent-color:var(--ink); }
   .actions { display:flex; flex-wrap:wrap; gap:0; align-items:center; }
   .btn { background:var(--ink); color:#fff; border:2px solid var(--ink); border-radius:0; min-height:48px; padding:0 20px; font:inherit; font-size:14px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .addrow { display:flex; gap:0; } .addrow input { flex:1; min-width:0; } .addrow .btn { min-height:auto; }
+  .xitem { display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .xitem img { width:56px; height:56px; object-fit:contain; background:#fff; }
+  .xitem b { display:block; font-size:14px; } .xitem em { display:block; font-style:normal; font-size:12px; color:var(--mute); margin-top:2px; }
+  .xitem button { background:#fff; border:2px solid var(--ink); font:inherit; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:8px 10px; cursor:pointer; }
   .btn.sec { background:#fff; color:var(--ink); border-left:0; font-weight:700; }
   #msg { font-size:13px; font-weight:700; margin-left:14px; }
   .subj { font-size:14px; border-left:6px solid var(--sig); padding:4px 0 4px 12px; margin-top:14px; }
@@ -108,6 +113,14 @@
       <div class="note">The 4 best parts per brand are checked for you (new and in stock first). Tap to change. Up to 6 per brand.</div>
     </div>
 
+    <div class="panel" id="addPanel" hidden>
+      <h2>Add parts</h2>
+        <label class="f" for="addSku">Add any part by WPS part #</label>
+        <div class="addrow"><input type="text" id="addSku" placeholder="e.g. 960-2514" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="btn" id="addBtn" type="button">Add</button></div>
+        <div class="note" id="addMsg">Pulls the photo, name, price and stock from WPS. Parts that aren't on this bike's fitment list show as "Recommended" instead of "Fits your bike".</div>
+        <div id="extraList"></div>
+    </div>
+
     <div class="panel">
       <h2><span class="step">4</span>Dealer info</h2>
       <label class="f">Dealer name</label><input type="text" id="dName" placeholder="[DEALER NAME]">
@@ -156,7 +169,7 @@ const DEFAULT_INTRO = "We picked out some of the best parts for your [BIKE]. Eve
 
 let VEH = [], META = {}, makeCache = {}, UNI = { groups:[], items:[] };
 const uniGroup = b => UNI.groups.find(g => g.key === b);
-let state = { vid:null, bike:null, items:[], brands:[], picked:new Set(), expanded:new Set() };
+let state = { vid:null, bike:null, items:[], brands:[], picked:new Set(), expanded:new Set(), extra:[] };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
@@ -234,14 +247,14 @@ $("model").onchange = async () => {
   const counts = {};
   for (const it of fitted) counts[it.b] = (counts[it.b]||0) + 1;
   state.brands = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
-  state.picked = new Set(); state.expanded = new Set(); state.sel = new Set(); BRAND_DISC = {};
+  state.picked = new Set(); state.expanded = new Set(); state.sel = new Set(); state.extra = []; renderExtras(); BRAND_DISC = {};
   $("bikeNote").textContent = fitted.length + " parts from " + state.brands.length + " brands fit this bike.";
   renderBrands(); renderItems(); render();
 };
 
 function resetBike(){
-  state.vid = null; state.bike = null; applyBike(); state.items = []; state.brands = []; state.picked = new Set(); state.sel = new Set();
-  $("brandPanel").hidden = true; $("itemPanel").hidden = true; $("bikeNote").textContent = "";
+  state.vid = null; state.bike = null; applyBike(); state.items = []; state.brands = []; state.picked = new Set(); state.sel = new Set(); state.extra = []; renderExtras();
+  $("brandPanel").hidden = true; $("itemPanel").hidden = true; $("addPanel").hidden = true; $("bikeNote").textContent = "";
   render();
 }
 function setAccent(make){ /* app stays black & yellow; the email uses the manufacturer color */ }
@@ -289,7 +302,7 @@ function syncDiscText(dTxt){
 }
 
 function renderBrands(){
-  $("brandPanel").hidden = !state.vid;
+  $("brandPanel").hidden = !state.vid; $("addPanel").hidden = !state.vid;
   const nBrands = [...state.picked].filter(b => !uniGroup(b)).length;
   const full = nBrands >= MAX_BRANDS;
   $("brands").innerHTML = state.brands.map(([b,n]) => {
@@ -374,6 +387,7 @@ function brandPriceSel(b){
 function usedDiscs(){
   const ds = new Set();
   for (const b of state.picked) { if (!state.items.some(it => it.b === b && state.sel.has(it.s))) continue; const p = brandPct(b); if (!p.map && p.d) ds.add(p.d); }
+  for (const it of state.extra) { const p = brandPct(it.b); if (!p.map && p.d) ds.add(p.d); }
   return [...ds];
 }
 const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -392,7 +406,7 @@ function subject(){
 }
 
 function buildEmail(){
-  if (!state.bike || !state.sel.size) return "";
+  if (!state.bike || (!state.sel.size && !state.extra.length)) return "";
   const C = COLORS[state.bike.make] || DEFAULT_COLOR, DARK = "#111827", F = "font-family:Arial,Helvetica,sans-serif;";
   const showPrice = $("showPrice").checked;
   const dn = esc($("dName").value.trim() || "[DEALER NAME]"), dp = esc($("dPhone").value.trim() || "[DEALER PHONE]"), da = esc($("dAddr").value.trim() || "[ADDRESS]");
@@ -413,7 +427,7 @@ function buildEmail(){
 ${idx ? `<div style="height:1px;background:#e5e5e5;margin:0 24px 30px;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}
 ${it.img?`<a href="${esc(it.img)}" style="text-decoration:none;"><img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="440" style="display:block;width:100%;max-width:440px;height:auto;max-height:380px;object-fit:contain;margin:0 auto;border:0;"></a>`:""}
 <div style="padding:16px 20px 0;">
-<div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:14px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;">${it.st==="NEW"?"NEW · ":""}${(uniGroup(it.b) && !it.v) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
+<div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:14px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;">${it.st==="NEW"?"NEW · ":""}${(it.x && !it.fit) ? "RECOMMENDED" : (uniGroup(it.b) && !it.v) ? esc(uniGroup(it.b).badge) : "FITS YOUR " + esc(String(state.bike.year))}</div>
 <div style="font-size:27px;font-weight:bold;color:${DARK};margin:12px 0 8px;line-height:1.25;">${esc(itemTitle(it))}</div>
 ${(() => { const pr = showPrice && priceOf(it); if (!pr) return "";
   if (pr.map) return `<div style="font-size:30px;font-weight:900;color:#0e0e0e;">${money(pr.msrp)}</div><div style="font-size:18px;color:#6b7280;margin-top:2px;">MSRP · Ask for your price</div>`;
@@ -424,13 +438,15 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
 </div></td></tr>`;
   // Quote request page link (customer picks parts, request emails the dealer, copy to Cory)
   const dEmail = $("dEmail").value.trim(), qOK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dEmail);
-  const allSkus = [...state.picked].flatMap(b => ranked(b).filter(it => state.sel.has(it.s)).map(it => it.s));
+  const exList = state.extra.filter(x => !(state.picked.has(x.b) && state.sel.has(x.s)));
+  const exBrands = [...new Set(exList.map(x => x.b))], allBrands = [...new Set([...state.picked, ...exBrands])];
+  const allSkus = [...state.picked].flatMap(b => ranked(b).filter(it => state.sel.has(it.s)).map(it => it.s)).concat(exList.map(x => x.s));
   const qBase = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html?" + new URLSearchParams({
     d: $("dName").value.trim(), e: dEmail, p: $("dPhone").value.trim(), a: $("dAddr").value.trim(),
     bk: bikeName(), mk: state.bike.make, s: allSkus.join(","), c: C.replace("#",""),
     pr: showPrice ? "1" : "0", dc: String(discPct()),
-    map: [...state.picked].filter(b => isMAP(b)).join(","),
-    bd: [...state.picked].filter(b => !isMAP(b)).map(b => b + ":" + brandPct(b).d).join(","),
+    map: allBrands.filter(b => isMAP(b)).join(","),
+    bd: allBrands.filter(b => !isMAP(b)).map(b => b + ":" + brandPct(b).d).join(","),
     r: new Date().toLocaleDateString("en-CA") + " " + bikeName()
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
@@ -438,14 +454,14 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
   // Phone as an explicit tap-to-call link so Mail apps don't recolor it blue
   const telLink = (txt, color) => { const digits = txt.replace(/[^0-9+]/g, ""); return digits.length >= 7 ? `<a href="tel:${digits}" style="color:${color};text-decoration:none;font-weight:bold;">${txt}</a>` : `<span style="color:${color};">${txt}</span>`; };
   let body = "";
-  for (const b of state.picked) {
-    const list = ranked(b).filter(it => state.sel.has(it.s));
+  for (const b of allBrands) {
+    const list = (state.picked.has(b) ? ranked(b).filter(it => state.sel.has(it.s)) : []).concat(exList.filter(x => x.b === b));
     if (!list.length) continue;
     const rows = list.map(card).join("");
     body += `<tr><td align="center" style="padding:44px 16px 0;${F}text-align:center;"><div style="font-size:36px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:1px;line-height:1.1;">${esc(brandName(b))}</div><div style="width:60px;height:4px;background:${C};margin:12px auto 0;line-height:4px;font-size:1px;">&nbsp;</div></td></tr>
 <tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`;
   }
-  const brandLine = [...state.picked].map(brandName).join(" · ");
+  const brandLine = allBrands.map(brandName).join(" · ");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:0;">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;background:#ffffff;">
 <tr><td align="center" style="background:#0e0e0e;border-bottom:6px solid ${C};padding:30px 18px 28px;${F}color:#ffffff;text-align:center;">
@@ -466,11 +482,42 @@ ${dn} · ${da} · ${dp}<br>${showPrice?(d?(mixed?"Discounted prices are shown as
 </td></tr></table></td></tr></table>`;
 }
 
+// ---- Add any part by WPS part # ----
+const skuKey = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const SKU_CHUNKS = {};
+async function findSku(raw){
+  const k = skuKey(raw);
+  if (k.length < 3) return null;
+  const onBike = state.items.find(it => skuKey(it.s) === k);
+  if (onBike) return Object.assign({}, onBike, { x:1, fit:1 });
+  const f = k.slice(0, 3);
+  if (!SKU_CHUNKS[f]) SKU_CHUNKS[f] = fetch("data/sku/" + f + ".json").then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const row = (await SKU_CHUNKS[f])[k];
+  return row ? Object.assign({}, row, { x:1 }) : null;
+}
+async function addPart(){
+  const raw = $("addSku").value.trim(), msg = $("addMsg");
+  if (!state.bike) { msg.textContent = "Pick a bike first."; return; }
+  if (!raw) { msg.textContent = "Type a WPS part number, like 960-2514."; return; }
+  msg.textContent = "Looking up " + raw + "…";
+  const it = await findSku(raw);
+  if (!it) { msg.innerHTML = '<span class="warn">' + esc(raw) + " wasn't found.</span> Check the number. Brand-new or discontinued parts may not be listed yet."; return; }
+  if (state.extra.some(x => x.s === it.s) || (state.picked.has(it.b) && state.sel.has(it.s))) { msg.textContent = it.s + " is already in the email."; return; }
+  state.extra.push(it); $("addSku").value = "";
+  msg.textContent = "Added " + itemTitle(it) + (it.fit ? " (fits this bike)." : " (shows as Recommended).");
+  renderExtras(); render();
+}
+function renderExtras(){
+  const el = $("extraList"); if (!el) return;
+  el.innerHTML = state.extra.map((it, i) => `<div class="xitem">${it.img ? `<img src="${esc(it.img)}" alt="">` : "<span></span>"}<div><b>${esc(itemTitle(it))}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}${it.fit ? " · fits this bike" : ""}</em></div><button type="button" data-xi="${i}">Remove</button></div>`).join("");
+  el.querySelectorAll("button[data-xi]").forEach(b => b.onclick = () => { state.extra.splice(+b.dataset.xi, 1); renderExtras(); render(); });
+}
+
 function render(){
   $("subjText").textContent = subject();
   if (!state.bike || !state.sel.size) $("offerText").textContent = "—";
   const html = buildEmail();
-  $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 8 brands to build the email." : "Choose a year, make and model to start."}</div>`;
+  $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 8 brands, or add parts by part number, to build the email." : "Choose a year, make and model to start."}</div>`;
 }
 function flash(t){ $("msg").textContent = t; setTimeout(()=>$("msg").textContent="", 2500); }
 async function copy(text, ok){
@@ -485,6 +532,8 @@ $("copyHtml").onclick = () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
   copy('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(subject()) + '</title></head><body style="margin:0;">' + html + '</body></html>', "Email HTML copied");
 };
+$("addBtn").onclick = addPart;
+$("addSku").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addPart(); } };
 $("copyRich").onclick = async () => {
   const html = buildEmail(); if (!html) { flash("Build an email first"); return; }
   const plain = $("preview").innerText;

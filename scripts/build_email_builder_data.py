@@ -2,7 +2,9 @@
 
 Runs on GitHub's servers (see .github/workflows/refresh-email-builder.yml).
 Needs the WPS API token in the WPS_API_TOKEN environment variable.
-Writes email-builder/data/{meta.json, vehicles.json, m/<make>.json}.
+Writes email-builder/data/{meta.json, vehicles.json, m/<make>.json} and the part-number
+lookup index email-builder/data/sku/<first 3 characters>.json (every WPS part, any brand).
+Run with --index-only to rebuild just the lookup index from the data already saved (no token needed).
 The brand list is taken from the current meta.json, so it stays as set up.
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
@@ -133,7 +135,53 @@ def refresh_universal(kfi_rows=None, vehicles=None):
     print(f"Universal products: {len(items)}", flush=True)
 
 
+def sku_key(s):
+    return re.sub(r"[^A-Z0-9]", "", str(s).upper())
+
+
+def write_sku_index(rows):
+    """Split parts into small files by the first 3 characters of the part # so a lookup loads ~one tiny file."""
+    chunks = {}
+    for r in rows:
+        k = sku_key(r.get("s"))
+        if len(k) < 3:
+            continue
+        row = {x: r[x] for x in ("b", "s", "n", "p", "st", "lp", "q", "qi", "img") if x in r}
+        chunks.setdefault(k[:3], {})[k] = row
+    out = DATA / "sku"
+    out.mkdir(exist_ok=True)
+    for p in out.glob("*.json"):
+        p.unlink()
+    for f, m in chunks.items():
+        (out / (f + ".json")).write_text(json.dumps(m, separators=(",", ":")))
+    print(f"Part-number index: {sum(len(m) for m in chunks.values())} parts in {len(chunks)} files", flush=True)
+
+
+def index_from_saved():
+    rows = {}
+    for p in (DATA / "m").glob("*.json"):
+        for it in json.loads(p.read_text()):
+            rows[it["s"]] = it
+    uni = DATA / "universal.json"
+    if uni.exists():
+        for it in json.loads(uni.read_text())["items"]:
+            rows.setdefault(it["s"], it)
+    write_sku_index(rows.values())
+
+
+def full_catalog(brand_names):
+    """Every WPS item (all brands), for the "Add any part by WPS part #" box."""
+    rows = []
+    for it in get_all("/items", {"include": "inventory,images,product", "fields[inventory]": "total,in_warehouse"}):
+        if (it.get("status") or "").upper() == "NLA":
+            continue
+        rows.append(item_row(it, brand_names.get(it.get("brand_id"), "")))
+    return rows
+
+
 def main():
+    if "--index-only" in sys.argv:
+        return index_from_saved()
     if not TOKEN:
         sys.exit("WPS_API_TOKEN is not set.")
     old_meta = json.loads((DATA / "meta.json").read_text())
@@ -214,6 +262,19 @@ def main():
     meta = {"updated": today.strftime("%b %-d, %Y"), "brands": wanted, "makeFiles": make_files}
     (DATA / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
     print(f"Done: {len(vlist)} bikes, {len(make_files)} makes.", flush=True)
+
+    print("Loading the full WPS catalog for part-number lookup…", flush=True)
+    try:
+        names = {}
+        for b in get_all("/brands"):
+            names[b["id"]] = b["name"].strip().upper()
+        cat = full_catalog(names)
+        if len(cat) < 1000:
+            raise RuntimeError(f"only {len(cat)} items came back")
+        write_sku_index(cat)
+    except Exception as e:
+        print(f"  ! Full catalog failed ({e}); using the parts already saved instead.", flush=True)
+        index_from_saved()
 
 
 if __name__ == "__main__":

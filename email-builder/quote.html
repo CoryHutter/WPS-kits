@@ -97,6 +97,11 @@ async function load(){
     if (mf) jobs.push(fetch("data/m/" + mf).then(r => r.json()));
     for (const list of await Promise.all(jobs)) for (const it of list) if (P.skus.includes(it.s) && !found[it.s]) found[it.s] = it;
   } catch(e) {}
+  // Parts the dealer added by part # may not be in this bike's list: look them up in the part-number index.
+  const key = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const missing = P.skus.filter(s => !found[s]);
+  await Promise.all([...new Set(missing.map(s => key(s).slice(0, 3)))].map(f =>
+    fetch("data/sku/" + f + ".json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => { for (const s of missing) if (m[key(s)]) found[s] = m[key(s)]; })));
   const items = P.skus.map(s => found[s] || { s, n: "Part # " + s });
   const pre = new Set(P.pre.length ? P.pre : []);
   $("body").innerHTML = `

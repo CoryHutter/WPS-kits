@@ -81,7 +81,8 @@ document.documentElement.style.setProperty("--acc", P.color);
 if (P.dealer) { $("dealer").textContent = P.dealer; document.title = "Request a quote · " + P.dealer; }
 if (P.bike) $("title").textContent = "Parts for your " + P.bike;
 if (P.prices) $("sub").textContent = (P.disc || Object.values(P.bd).some(x => x > 0)) ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
-$("foot").innerHTML = [P.dealer, P.addr, P.phone].filter(Boolean).map(esc).join(" · ") +
+const telA = ph => { const d = String(ph || "").replace(/[^0-9+]/g, ""); return d.length >= 7 ? `<a href="tel:${d}" style="color:inherit;font-weight:700;text-decoration:underline;">${esc(ph)}</a>` : esc(ph); };
+$("foot").innerHTML = [esc(P.dealer), esc(P.addr), P.phone ? telA(P.phone) : ""].filter(Boolean).join(" · ") +
   "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
 
 const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Ss|Cf|Sf|Led|Atv|Utv|Hd|Kfi|Yam|Hon|Kaw|Suz|Ktm|Orv)\b/g, m => m.toUpperCase());
@@ -89,7 +90,7 @@ const itemTitle = it => { const y = window.yoshiTitle && yoshiTitle(it); if (y) 
 
 async function load(){
   if (Q.get("thanks")) return thanks();
-  if (!/^[^@\s\/?#]+@[^@\s\/?#]+\.[^@\s\/?#]+$/.test(P.email) || !P.skus.length) { $("body").innerHTML = '<p class="note err">This link is missing some details. Please call ' + (esc(P.phone) || "the dealer") + ' for a quote.</p>'; return; }
+  if (!/^[^@\s\/?#]+@[^@\s\/?#]+\.[^@\s\/?#]+$/.test(P.email) || !P.skus.length) { $("body").innerHTML = '<p class="note err">This link is missing some details. Please call ' + (P.phone ? telA(P.phone) : "the dealer") + ' for a quote.</p>'; return; }
   const found = {};
   try {
     const meta = await fetch("data/meta.json").then(r => r.json());
@@ -168,7 +169,7 @@ function priceText(it){
 function thanks(){
   $("title").textContent = P.prices ? "Parts reserved" : "Request sent";
   $("sub").textContent = "";
-  $("body").innerHTML = `<div class="thanks"><h2>Thanks, we got it.</h2><p class="note" style="font-size:16px;color:#2b2b2b">${esc(P.dealer) || "We"} will call you soon to confirm your parts are in stock, give you a total with tax, and take payment. Then we'll set up pickup or shipping.${P.phone ? " Questions in the meantime? Call " + esc(P.phone) + "." : ""}</p></div>`;
+  $("body").innerHTML = `<div class="thanks"><h2>Thanks, we got it.</h2><p class="note" style="font-size:16px;color:#2b2b2b">${esc(P.dealer) || "We"} will call you soon to confirm your parts are in stock, give you a total with tax, and take payment. Then we'll set up pickup or shipping.${P.phone ? " Questions in the meantime? Call " + telA(P.phone) + "." : ""}</p></div>`;
 }
 load();
 </script>

@@ -34,6 +34,7 @@
   @media (max-width:520px){ .row2 { grid-template-columns:1fr; } }
   .btn { width:100%; margin-top:22px; background:var(--acc); color:#fff; border:0; border-radius:0; min-height:56px; font:inherit; font-size:16px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
   .btn:disabled { background:#9a9a9a; cursor:default; }
+  .endnote { display:inline-block; margin:12px 0 0; background:#ffcc00; color:#0e0e0e; font-weight:800; font-size:14px; letter-spacing:.06em; text-transform:uppercase; padding:6px 10px; }
   .paynote { margin-top:18px; padding:14px 16px; background:#fff8d6; border-left:6px solid #0e0e0e; font-size:15px; line-height:1.45; color:#1a1a1a; }
   .note { font-size:13px; color:var(--mute); line-height:1.5; margin-top:12px; }
   .err { color:#a3261b; font-weight:600; }
@@ -85,10 +86,19 @@ function priceOf(it){
 }
 const VERB = P.prices ? "reserve" : "quote";
 const CC = "chutter@wps-inc.com";   // copy of every request, for tracking
+// Offer end date (x=YYYY-MM-DD): show it, and after it passes go back to MSRP pricing.
+P.end = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("x") || "") ? Q.get("x") : "";
+P.endTxt = P.end ? new Date(P.end + "T12:00:00").toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }) : "";
+P.expired = P.end && new Date().toLocaleDateString("en-CA") > P.end;
+P.hadDisc = P.disc || Object.values(P.bd).some(x => x > 0);
+if (P.expired) { P.disc = 0; for (const k in P.bd) P.bd[k] = 0; }
 document.documentElement.style.setProperty("--acc", P.color);
 if (P.dealer) { $("dealer").textContent = P.dealer; document.title = "Request a quote · " + P.dealer; }
 if (P.bike) $("title").textContent = "Parts for your " + P.bike;
 if (P.prices) $("sub").textContent = (P.disc || Object.values(P.bd).some(x => x > 0)) ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
+if (P.prices && P.hadDisc && P.end) $("sub").insertAdjacentHTML("afterend", P.expired
+  ? `<p class="endnote">This offer ended ${esc(P.endTxt)}. Prices below are MSRP. Call for current pricing.</p>`
+  : `<p class="endnote">Offer ends ${esc(P.endTxt)}</p>`);
 const telA = ph => { const d = String(ph || "").replace(/[^0-9+]/g, ""); return d.length >= 7 ? `<a href="tel:${d}" style="color:inherit;font-weight:700;text-decoration:underline;">${esc(ph)}</a>` : esc(ph); };
 $("foot").innerHTML = [esc(P.dealer), esc(P.addr), P.phone ? telA(P.phone) : ""].filter(Boolean).join(" · ") +
   "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
@@ -130,6 +140,7 @@ async function load(){
     <label class="f" for="nt">Anything else? (optional)</label><textarea id="nt" name="Notes" placeholder="Pick up or ship, questions about fit, etc."></textarea>
     <input type="hidden" name="Bike" value="${esc(P.bike)}">
     <div id="partFields"></div>
+    ${P.end ? `<input type="hidden" name="Offer-ends" value="${esc(P.endTxt)}${P.expired ? " (ended, MSRP shown)" : ""}">` : ""}
     <input type="hidden" name="Next-step" value="Call the customer to confirm stock, give the total with tax, and take payment by phone.">
     <input type="hidden" name="Came-from" value="${esc(refLabel(P.ref))}">
     <input type="hidden" name="_subject" id="subj">

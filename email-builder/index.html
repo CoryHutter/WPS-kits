@@ -109,6 +109,7 @@
       </div>
       <div id="priceOpts" style="margin-top:6px;max-width:200px;">
         <label class="f" for="disc">Default discount</label><select id="disc"><option value="0">None</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option><option value="25">25%</option><option value="30">30%</option></select>
+        <label class="f" for="offerEnd" style="margin-top:14px;">Offer ends (optional)</label><input type="date" id="offerEnd" style="width:100%;font:inherit;font-size:16px;padding:9px 10px;border:2px solid var(--ink);border-radius:0;background:#fff;">
       </div>
       <div class="note">Every brand uses the default discount unless you change it on that brand below. Each brand has its own <b>Price</b> setting: the default, a different %, no discount, or <b>MAP – MSRP only</b> (shows MSRP and "Ask for your price"). Yoshimura starts as MAP; pick a % on it to override. Brand settings reset each time you pick a new bike. Any % you type in your message (like "20%") updates to match: one discount shows as "20%", mixed discounts show as "up to" the highest one.</div>
       <div id="items"></div>
@@ -149,8 +150,13 @@
         <button class="btn" id="copyRich">Copy email</button>
         <button class="btn sec" id="copyHtml">Copy HTML code</button>
         <button class="btn sec" id="copySubj">Copy subject</button>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="copySms" type="button">Copy text message</button>
+        <a class="btn sec" id="openSms" href="#" style="display:inline-flex;align-items:center;text-decoration:none;">Open in Messages</a>
         <span id="msg"></span>
       </div>
+      <div class="note" id="smsNote" style="margin-top:8px;"></div>
       <div class="note"><b>Copy email</b> pastes the finished email, photos and all, into Mail, Gmail or Outlook. <b>Copy HTML code</b> is for email programs like Mailchimp or Constant Contact.</div>
       <div class="subj"><b>Subject:</b> <span id="subjText">—</span></div>
     </div>
@@ -409,6 +415,8 @@ function subject(){
 }
 
 // Keep only what belongs in a phone number (drops stray characters like a typed "$").
+function offerEnd(){ const v = ($("offerEnd") || {}).value || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null; const dt = new Date(v + "T12:00:00"); return { iso: v, long: dt.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }), short: dt.toLocaleDateString("en-US", { month:"short", day:"numeric" }) }; }
+let LAST = { quote:"", greet:"", dTxt:"" };
 function cleanPhone(v){ return String(v || "").replace(/[^0-9()+.\-\s]/g, "").replace(/\s+/g, " ").trim(); }
 function buildEmail(){
   if (!state.bike || (!state.sel.size && !state.extra.length)) return "";
@@ -423,7 +431,9 @@ function buildEmail(){
   const intro = esc(fill($("intro").value)).replace(/\n/g, "<br>");
   const ownTag = /\[DISCOUNT\]/.test(toTemplate($("greet").value + " " + $("intro").value));
   const offerTxt = d ? `Save ${dTxt} off MSRP on the parts below.` : "";
-  const offer = (d && !(useGreet && ownTag)) ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#ffcc00;padding:18px 18px;text-align:center;${F}font-size:34px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">${offerTxt}</td></tr></table></td></tr>` : "";
+  const end = showPrice && d ? offerEnd() : null;
+  const endRow = end ? `<div style="font-size:21px;font-weight:bold;letter-spacing:1.5px;margin-top:8px;color:#0e0e0e;">Offer ends ${esc(end.long)}</div>` : "";
+  const offer = (d && !(useGreet && ownTag)) ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#ffcc00;padding:18px 18px;text-align:center;${F}font-size:34px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">${offerTxt}${endRow}</td></tr></table></td></tr>` : (d && end ? `<tr><td align="center" style="padding:18px 16px 0;${F}font-size:25px;font-weight:bold;color:#0e0e0e;text-align:center;">Offer ends ${esc(end.long)}</td></tr>` : "");
   $("offerText").textContent = !showPrice ? "Prices are hidden, so no offer line." : (d ? (ownTag && useGreet ? "In your message: " + dTxt + " (yellow banner left off so it isn't said twice)" : offerTxt) : "No discount on these brands (MSRP only).");
   const greetHtml = [useGreet ? greet : "", useGreet ? intro : ""].filter(Boolean).join("<br><br>");
   const greetBlock = (greetHtml ? `<tr><td align="center" style="padding:30px 22px 6px;${F}font-size:30px;color:#1f2937;line-height:1.45;text-align:center;">${greetHtml}</td></tr>` : "") + offer;
@@ -452,9 +462,11 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
     pr: showPrice ? "1" : "0", dc: String(discPct()),
     map: allBrands.filter(b => isMAP(b)).join(","),
     bd: allBrands.filter(b => !isMAP(b)).map(b => b + ":" + brandPct(b).d).join(","),
-    r: new Date().toLocaleDateString("en-CA") + " " + bikeName()
+    r: new Date().toLocaleDateString("en-CA") + " " + bikeName(),
+    x: end ? end.iso : ""
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
+  LAST = { quote: qOK ? qBase : "", greet: useGreet ? fill($("greet").value) : "", dTxt: d ? dTxt : "", end };
   $("quoteNote").innerHTML = qOK ? 'Quote requests are <b>on</b>. First time for this dealer? Send yourself a test request from the email so the dealer can confirm their address (one-time).' : (dEmail ? '<span class="warn">That email doesn\'t look right yet.</span>' : 'Add the dealer\'s email to put a "Request a quote" button in the email. Customers pick parts on a web page and the request goes straight to the dealer, with a copy to you.');
   // Phone as an explicit tap-to-call link so Mail apps don't recolor it blue
   const telLink = (txt, color) => { const digits = txt.replace(/[^0-9+]/g, ""); return digits.length >= 7 ? `<a href="tel:${digits}" style="color:${color};text-decoration:none;font-weight:bold;">${txt}</a>` : `<span style="color:${color};">${txt}</span>`; };
@@ -486,7 +498,7 @@ ${qOK?`<table role="presentation" align="center" width="100%" cellpadding="0" ce
 <div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
-${dn} · ${da} · ${dp}<br>${showPrice?(d?(mixed?"Discounted prices are shown as a percent off MSRP for this offer. ":"Discounted prices are "+d+"% off MSRP for this offer. ")+"MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
+${dn} · ${da} · ${dp}<br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${showPrice?(d?(mixed?"Discounted prices are shown as a percent off MSRP for this offer. ":"Discounted prices are "+d+"% off MSRP for this offer. ")+"MSRP shown on other items. Prices may change. ":"Prices shown are MSRP and may change. "):""}Availability can change daily.<br>You're getting this because you bought your bike from us. [Unsubscribe]
 </td></tr></table></td></tr></table>`;
 }
 
@@ -550,10 +562,25 @@ function renderExtras(){
   el.querySelectorAll("button[data-xi]").forEach(b => b.onclick = () => { state.extra.splice(+b.dataset.xi, 1); renderExtras(); render(); });
 }
 
+// ---- Text message version: short text + link to the parts page ----
+function smsText(){
+  if (!state.bike || !buildEmail() || !LAST.quote) return "";
+  const dealer = $("dName").value.trim() || "your dealer", ph = cleanPhone($("dPhone").value);
+  const hi = (LAST.greet || "Hi,").replace(/[,!.\s]+$/, "") + ",";
+  return `${hi} it's ${dealer}. We picked out parts for your ${bikeName()} that are in stock now${LAST.dTxt ? `, and you save ${LAST.dTxt} off MSRP` : ""}${LAST.end ? ` through ${LAST.end.short}` : ""}. See them and reserve yours here:\n${LAST.quote}${ph ? `\nQuestions? Call ${ph}.` : ""}`;
+}
+function updSms(){
+  const t = smsText(), a = $("openSms");
+  a.href = t ? "sms:?&body=" + encodeURIComponent(t) : "#";
+  a.style.opacity = t ? "" : ".4"; $("copySms").disabled = !t;
+  $("smsNote").innerHTML = t ? 'Text version: a short message with a link to a page where the customer sees the parts, photos and prices and taps Reserve. <b>Open in Messages</b> works on a phone or iPad.' : (state.bike ? 'Add the dealer\'s email (Dealer info) to turn on the text version. The link opens the Reserve page.' : '');
+}
+
 function render(){
   $("subjText").textContent = subject();
   if (!state.bike || !state.sel.size) $("offerText").textContent = "—";
   const html = buildEmail();
+  setTimeout(updSms, 0);
   $("preview").innerHTML = html || `<div class="empty">${state.vid ? "Pick up to 8 brands, or add parts by part number, to build the email." : "Choose a year, make and model to start."}</div>`;
 }
 function flash(t){ $("msg").textContent = t; setTimeout(()=>$("msg").textContent="", 2500); }
@@ -587,6 +614,9 @@ $("copyRich").onclick = async () => {
     sel.removeAllRanges();
   }
 };
+$("copySms").onclick = () => { const t = smsText(); if (t) copy(t, "Text message copied"); };
+$("openSms").onclick = e => { if ($("openSms").getAttribute("href") === "#") e.preventDefault(); };
+$("offerEnd").oninput = $("offerEnd").onchange = () => render();
 $("copySubj").onclick = () => { if (state.bike) copy(subject(), "Subject copied"); };
 init();
 </script>

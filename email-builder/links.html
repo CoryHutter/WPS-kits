@@ -117,6 +117,16 @@ $("copy").onclick = () => { const x = read(); if (!x.d) return flash("Add the de
 $("test").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); window.open(linkFor(x), "_blank"); };
 $("clear").onclick = reset;
 $("export").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(dealers.map(x => x.d + "\n" + linkFor(x)).join("\n\n"), "All " + dealers.length + " links copied"); };
+// Opening links.html?d=...&p=...&a=...&e=... adds that dealer to this device's list (once).
+(() => {
+  const q = new URLSearchParams(location.search), x = { d:(q.get("d")||"").trim(), p:(q.get("p")||"").trim(), a:(q.get("a")||"").trim(), e:(q.get("e")||"").trim() };
+  if (!x.d) return;
+  const i = dealers.findIndex(o => o.d.toLowerCase() === x.d.toLowerCase());
+  if (i >= 0) dealers[i] = x; else dealers.push(x);
+  dealers.sort((a,b)=>a.d.localeCompare(b.d)); persist(); draw();
+  history.replaceState(null, "", location.pathname);
+  flash((i >= 0 ? "Updated " : "Added ") + x.d + " to your dealers");
+})();
 update(); draw();
 </script>
 </body>

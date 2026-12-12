@@ -117,8 +117,8 @@
 
     <div class="panel" id="addPanel" hidden>
       <h2>Add parts</h2>
-        <label class="f" for="addSku">Search any WPS part, by description or part #</label>
-        <div class="addrow"><input type="search" id="addSku" placeholder="e.g. brake pads, fly helmet or 960-2514" autocomplete="off" enterkeyhint="search"><button class="btn" id="addBtn" type="button">Add</button></div>
+        <label class="f" for="addSku">Search any WPS part, by description, WPS # or manufacturer #</label>
+        <div class="addrow"><input type="search" id="addSku" placeholder="e.g. brake pads, fly helmet, 960-2514 or 13992AP521" autocomplete="off" enterkeyhint="search"><button class="btn" id="addBtn" type="button">Add</button></div>
         <div class="note" id="addMsg">Type a few words or a part number. Parts that fit this bike are listed first. Parts that aren't on this bike's fitment list show as "Recommended" in the email instead of "Fits your bike".</div>
         <div id="searchResults"></div>
         <div id="extraList"></div>
@@ -519,8 +519,8 @@ let SEARCH = null;
 function loadSearch(){
   if (!SEARCH) SEARCH = fetch("data/search.txt").then(r => r.ok ? r.text() : "").then(txt => {
     const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t");
-    return lines.map(l => { const [s, bi, n, p, q] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p: p || "", q: +q || 0 };
-      it.h = (s + " " + brandName(b) + " " + b + " " + n + " " + (p || "") + " " + (b === "YOSHIMURA" ? itemTitle(it) : "")).toLowerCase(); return it; });
+    return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p: p || "", q: +q || 0, m: m || "" };
+      it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + " " + (b === "YOSHIMURA" ? itemTitle(it) : "")).toLowerCase(); return it; });
   }).catch(() => []);
   return SEARCH;
 }
@@ -536,16 +536,17 @@ async function runSearch(q, fromButton){
   for (const it of all) { if (!words.every(w => it.h.includes(w))) continue; hits.push([(fits.has(it.s) ? 1000 : 0) + (it.q >= 3 ? 100 : it.q > 0 ? 40 : 0) + Math.min(30, Math.log10(1 + it.q) * 10) + (it.h.includes(qq) ? 50 : 0) + (state.picked.has(it.b) ? 20 : 0) - it.n.length / 100, it]); }
   hits.sort((a, b) => b[0] - a[0]);
   const top = hits.slice(0, 15).map(h => h[1]);
+  if (fromButton) { const k = skuKey(q), exact = hits.filter(h => h[1].m && skuKey(h[1].m) === k); if (exact.length === 1) { box.innerHTML = ""; return addPart(exact[0][1].s); } }
   if (!top.length) { box.innerHTML = ""; msg.innerHTML = '<span class="warn">No parts match "' + esc(q) + '".</span> Try fewer or different words.'; return; }
-  const full = await Promise.all(top.map(t => findSku(t.s))); if (seq !== searchSeq) return;
+  const full = await Promise.all(top.map(t => findSku(t.s).then(r => r && Object.assign({ m: t.m }, r)))); if (seq !== searchSeq) return;
   const rows = full.filter(Boolean);
   msg.textContent = hits.length > rows.length ? `Showing the top ${rows.length} of ${hits.length.toLocaleString()} matches. Add more words to narrow it down.` : `${rows.length} match${rows.length === 1 ? "" : "es"}. Tap one to add it.`;
-  box.innerHTML = rows.map(it => `<div class="xitem" data-add="${esc(it.s)}">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : "<span></span>"}<div><b>${esc(itemTitle(it))}${it.fit ? '<span class="fitb">FITS</span>' : ""}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}</em></div><button type="button">Add</button></div>`).join("");
+  box.innerHTML = rows.map(it => `<div class="xitem" data-add="${esc(it.s)}">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : "<span></span>"}<div><b>${esc(itemTitle(it))}${it.fit ? '<span class="fitb">FITS</span>' : ""}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.m ? " · Mfr # " + esc(it.m) : ""}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}</em></div><button type="button">Add</button></div>`).join("");
   box.querySelectorAll("[data-add]").forEach(el => el.onclick = () => addPart(el.dataset.add));
 }
 function renderExtras(){
   const el = $("extraList"); if (!el) return;
-  el.innerHTML = state.extra.map((it, i) => `<div class="xitem">${it.img ? `<img src="${esc(it.img)}" alt="">` : "<span></span>"}<div><b>${esc(itemTitle(it))}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}${it.fit ? " · fits this bike" : ""}</em></div><button type="button" data-xi="${i}">Remove</button></div>`).join("");
+  el.innerHTML = state.extra.map((it, i) => `<div class="xitem">${it.img ? `<img src="${esc(it.img)}" alt="">` : "<span></span>"}<div><b>${esc(itemTitle(it))}</b><em>${esc(brandName(it.b))} · ${esc(it.s)}${it.m ? " · Mfr # " + esc(it.m) : ""}${it.lp ? " · $" + esc(it.lp) : ""}${it.q > 0 ? " · " + it.q + " in stock" : " · out of stock"}${it.fit ? " · fits this bike" : ""}</em></div><button type="button" data-xi="${i}">Remove</button></div>`).join("");
   el.querySelectorAll("button[data-xi]").forEach(b => b.onclick = () => { state.extra.splice(+b.dataset.xi, 1); renderExtras(); render(); });
 }
 

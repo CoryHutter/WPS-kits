@@ -74,6 +74,7 @@ def item_row(it, b):
         "lp": str(it.get("list_price") or ""),
         "q": int(inv.get("total") or 0), "qi": int(inv.get("in_warehouse") or 0),
         "img": img_url(imgs[0] if imgs else None),
+        "m": (it.get("supplier_product_id") or "").strip(),  # manufacturer's part # (dealer-side search only)
     }
 
 
@@ -147,7 +148,7 @@ def write_sku_index(rows):
         k = sku_key(r.get("s"))
         if len(k) < 3:
             continue
-        row = {x: r[x] for x in ("b", "s", "n", "p", "st", "lp", "q", "qi", "img") if x in r}
+        row = {x: r[x] for x in ("b", "s", "n", "p", "st", "lp", "q", "qi", "img", "m") if x in r and r[x] != ""}
         chunks.setdefault(k[:3], {})[k] = row
     out = DATA / "sku"
     out.mkdir(exist_ok=True)
@@ -160,7 +161,7 @@ def write_sku_index(rows):
 
 
 def write_search_index(rows):
-    """One small text file for searching by description: brands on line 1, then sku<TAB>brand#<TAB>name<TAB>product<TAB>stock."""
+    """One small text file for searching by description: brands on line 1, then sku<TAB>brand#<TAB>name<TAB>product<TAB>stock<TAB>manufacturer part #."""
     brands, lines, seen = [], [], set()
     bidx = {}
     clean = lambda t: re.sub(r"[\t\r\n]+", " ", str(t or "")).strip()
@@ -176,7 +177,7 @@ def write_search_index(rows):
         n, pr = clean(r.get("n")), clean(r.get("p"))
         if pr and pr.lower() in n.lower():
             pr = ""
-        lines.append(f"{sku}\t{bidx[b]}\t{n}\t{pr}\t{int(r.get('q') or 0)}")
+        lines.append(f"{sku}\t{bidx[b]}\t{n}\t{pr}\t{int(r.get('q') or 0)}\t{clean(r.get('m'))}")
     (DATA / "search.txt").write_text("\t".join(brands) + "\n" + "\n".join(lines))
     print(f"Search index: {len(lines)} parts", flush=True)
 

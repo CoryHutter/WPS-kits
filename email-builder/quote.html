@@ -35,6 +35,20 @@
   .btn { width:100%; margin-top:22px; background:var(--acc); color:#fff; border:0; border-radius:0; min-height:56px; font:inherit; font-size:16px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
   .btn:disabled { background:#9a9a9a; cursor:default; }
   .endnote { display:inline-block; margin:12px 0 0; background:#ffcc00; color:#0e0e0e; font-weight:800; font-size:14px; letter-spacing:.06em; text-transform:uppercase; padding:6px 10px; }
+  .show { margin:0 0 30px; }
+  .showban { background:#ffcc00; color:#0e0e0e; text-align:center; font-family:"Archivo Narrow",Arial,sans-serif; font-weight:700; font-size:24px; text-transform:uppercase; letter-spacing:.02em; padding:16px 14px; margin:0 -20px 8px; line-height:1.15; }
+  .showban small { display:block; font-family:Archivo,Arial,sans-serif; font-size:14px; letter-spacing:.08em; margin-top:6px; }
+  .scard { text-align:center; padding:28px 0 30px; border-bottom:1px solid var(--line); }
+  .scard img { display:block; width:100%; max-width:420px; max-height:340px; object-fit:contain; margin:0 auto 14px; }
+  .scard h3 { font-size:23px; line-height:1.25; margin:0 0 8px; font-weight:800; }
+  .scard .msrp { font-size:17px; color:var(--mute); text-decoration:line-through; }
+  .scard .now { font-size:32px; font-weight:900; margin-top:2px; }
+  .scard .off { display:inline-block; background:var(--acc); color:#fff; font-size:14px; font-weight:800; letter-spacing:.06em; padding:3px 8px; vertical-align:middle; margin-left:6px; }
+  .scard .mapnote { font-size:16px; color:var(--mute); margin-top:2px; }
+  .scard .pn { font-size:15px; color:var(--mute); margin-top:6px; }
+  .scard .rbtn { display:inline-block; margin-top:16px; background:#0e0e0e; color:#fff; border:0; font:inherit; font-size:17px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:15px 26px; cursor:pointer; }
+  .scard .rbtn.on { background:#fff; color:#0e0e0e; outline:2px solid #0e0e0e; }
+  .gobar { position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--acc); color:#fff; border:0; font:inherit; font-size:17px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:18px 12px calc(18px + env(safe-area-inset-bottom)); cursor:pointer; }
   .paynote { margin-top:18px; padding:14px 16px; background:#fff8d6; border-left:6px solid #0e0e0e; font-size:15px; line-height:1.45; color:#1a1a1a; }
   .note { font-size:13px; color:var(--mute); line-height:1.5; margin-top:12px; }
   .err { color:#a3261b; font-weight:600; }
@@ -166,6 +180,25 @@ async function load(){
     }
   };
   boxes.forEach(b => b.onchange = upd); upd();
+  // Text-message link (v=1): show the parts like the email first (big photos), then the short form.
+  if (Q.get("v") === "1") {
+    const ds = items.map(it => (priceOf(it) || {}).disc || 0).filter(Boolean), dmax = ds.length ? Math.max(...ds) : 0;
+    const ban = P.prices && dmax ? `<div class="showban">Save ${new Set(ds).size > 1 ? "up to " : ""}${dmax}% off MSRP${P.end && !P.expired ? `<small>Offer ends ${esc(P.endTxt)}</small>` : ""}</div>` : "";
+    const card = it => { const pr = P.prices && priceOf(it); return `<div class="scard">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<h3>${esc(itemTitle(it))}</h3>${
+      !pr ? "" : pr.map ? `<div class="now">${money(pr.msrp)}</div><div class="mapnote">MSRP · Ask for your price</div>` : pr.disc ? `<div class="msrp">MSRP ${money(pr.msrp)}</div><div class="now">${money(pr.price)}<span class="off">${pr.disc}% OFF</span></div>` : `<div class="now">${money(pr.msrp)}</div>`
+    }<div class="pn">Part # ${esc(it.s)}</div><button type="button" class="rbtn" data-res="${esc(it.s)}">${P.prices ? "Reserve this part" : "Request a quote"}</button></div>`; };
+    const sc = document.createElement("section"); sc.className = "show";
+    sc.innerHTML = ban + items.map(card).join("");
+    $("body").prepend(sc);
+    const sync = () => sc.querySelectorAll("[data-res]").forEach(bt => { const on = boxes.some(b => b.value === bt.dataset.res && b.checked); bt.classList.toggle("on", on); bt.textContent = on ? "✓ Added to your request" : (P.prices ? "Reserve this part" : "Request a quote"); });
+    sc.querySelectorAll("[data-res]").forEach(bt => bt.onclick = () => { const b = boxes.find(x => x.value === bt.dataset.res); if (!b) return; b.checked = !b.checked; upd(); sync(); });
+    const bar = document.createElement("button"); bar.type = "button"; bar.className = "gobar"; bar.hidden = true; document.body.appendChild(bar);
+    bar.onclick = () => $("f").scrollIntoView({ behavior: "smooth" });
+    const barUpd = () => { const n = boxes.filter(b => b.checked).length, fTop = $("f").getBoundingClientRect().top; bar.hidden = !n || fTop < innerHeight * 0.6; bar.textContent = n + " part" + (n > 1 ? "s" : "") + " picked · " + (P.prices ? "Reserve now" : "Request quote") + " ↓"; };
+    addEventListener("scroll", barUpd, { passive: true });
+    boxes.forEach(b => b.addEventListener("change", () => { sync(); barUpd(); })); sync();
+    sc.querySelectorAll("[data-res]").forEach(bt => bt.addEventListener("click", barUpd));
+  }
   const back = new URL(location.href); back.search = new URLSearchParams({ thanks: 1, d: P.dealer, p: P.phone, a: P.addr, c: P.color.slice(1), pr: P.prices ? "1" : "0" }).toString();
   $("next").value = back.toString();
   $("f").onsubmit = e => {

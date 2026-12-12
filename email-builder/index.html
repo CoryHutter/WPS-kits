@@ -466,7 +466,7 @@ ${qOK?`<table role="presentation" cellpadding="0" cellspacing="0" align="center"
     x: end ? end.iso : ""
   }).toString();
   const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
-  LAST = { quote: qOK ? qBase : "", greet: useGreet ? fill($("greet").value) : "", dTxt: d ? dTxt : "", end };
+  LAST = { quote: qOK ? qBase + "&v=1" : "", greet: useGreet ? fill($("greet").value) : "", dTxt: d ? dTxt : "", end };
   $("quoteNote").innerHTML = qOK ? 'Quote requests are <b>on</b>. First time for this dealer? Send yourself a test request from the email so the dealer can confirm their address (one-time).' : (dEmail ? '<span class="warn">That email doesn\'t look right yet.</span>' : 'Add the dealer\'s email to put a "Request a quote" button in the email. Customers pick parts on a web page and the request goes straight to the dealer, with a copy to you.');
   // Phone as an explicit tap-to-call link so Mail apps don't recolor it blue
   const telLink = (txt, color) => { const digits = txt.replace(/[^0-9+]/g, ""); return digits.length >= 7 ? `<a href="tel:${digits}" style="color:${color};text-decoration:none;font-weight:bold;">${txt}</a>` : `<span style="color:${color};">${txt}</span>`; };

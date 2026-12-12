@@ -121,14 +121,14 @@ async function load(){
     <label class="f" for="em">Email (optional)</label><input type="email" id="em" name="_replyto" autocomplete="email">
     <label class="f" for="nt">Anything else? (optional)</label><textarea id="nt" name="Notes" placeholder="Pick up or ship, questions about fit, etc."></textarea>
     <input type="hidden" name="Bike" value="${esc(P.bike)}">
-    <input type="hidden" name="Parts requested" id="parts">
-    <input type="hidden" name="Sent from" value="Email ${esc(P.ref)}">
+    <div id="partFields"></div>
+    <input type="hidden" name="Next-step" value="Call the customer to confirm stock, give the total with tax, and take payment by phone.">
+    <input type="hidden" name="Sent-from" value="Email ${esc(P.ref)}">
     <input type="hidden" name="_subject" id="subj">
     <input type="hidden" name="_cc" value="${CC}">
     <input type="hidden" name="_template" value="table">
     <input type="hidden" name="_next" id="next">
     <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
-    <input type="hidden" name="Next step" value="Call the customer to confirm stock, give the total with tax, and take payment by phone.">
     <div class="paynote"><b>No payment now.</b> ${esc(P.dealer) || "We"} will call you to confirm stock, give you a total with tax, and take payment.</div>
     <p class="note err" id="err" hidden>Check at least one part.</p>
     <button class="btn" id="go" type="submit">${P.prices ? "Reserve these parts" : "Send quote request"}</button>
@@ -150,7 +150,11 @@ async function load(){
   $("f").onsubmit = e => {
     const picked = boxes.filter(b => b.checked);
     if (!picked.length) { e.preventDefault(); $("err").hidden = false; return; }
-    $("parts").value = picked.map(b => b.value + "  " + b.dataset.name + (b.dataset.price ? "  —  " + b.dataset.price : "")).join("\n") + ($("total") ? "\nEstimated total: " + $("total").textContent + " before tax" : "");
+    // One row per part in the dealer's email: name, price, then WPS part #
+    const box = $("partFields"); box.innerHTML = "";
+    const add = (name, val) => { const i = document.createElement("input"); i.type = "hidden"; i.name = name; i.value = val; box.appendChild(i); };
+    picked.forEach((b, n) => add("Part-" + (n + 1), b.dataset.name + (b.dataset.price ? "  |  " + b.dataset.price : "") + "  |  WPS# " + b.value));
+    if ($("total")) add("Estimated-total", $("total").textContent + " before tax");
     $("subj").value = (P.prices ? "Parts reservation: " : "Quote request: ") + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
     $("go").disabled = true; $("go").textContent = "Sending…";
   };

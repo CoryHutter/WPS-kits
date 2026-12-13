@@ -274,7 +274,6 @@
         <div><label class="l" for="selMake">Make</label><select class="in" id="selMake" disabled></select></div>
         <div><label class="l" for="selModel">Model</label><select class="in" id="selModel" disabled></select></div>
       </div>
-      <div class="recent" id="recent"></div>
       <div class="plate" id="plate" aria-live="polite">
         <div class="y" id="plY"></div><div class="m" id="plM"></div><div class="meta" id="plMeta"></div>
         <button type="button" id="plChange">Change bike</button>
@@ -499,7 +498,7 @@ async function init(){
     for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
   } catch(e){}
   $("stamp").textContent = "Parts and stock from WPS, updated " + META.updated;
-  fillYears(); loadDealer(); renderRecent(); renderChips(); renderSaved();
+  fillYears(); loadDealer(); renderChips(); renderSaved();
   $("msg").value = TONES[0].m;
   render();
   if (!dealer().d) setTimeout(() => $("dlg").showModal(), 400);
@@ -541,8 +540,6 @@ $("selModel").onchange = () => { const v = VEH.find(x => x[0] === +$("selModel")
 async function pickBike(x, keepBoard){
   $("selYear").value = String(x[1]); fillMakes(x[1], x[2]); fillModels(x[1], x[2], x[0]);
   S.bike = { vid:x[0], year:x[1], make:x[2], model:x[3] };
-  const recents = JSON.parse(store.get("ps_recentBikes") || "[]").filter(r => r[0] !== x[0]); recents.unshift(x); store.set("ps_recentBikes", JSON.stringify(recents.slice(0, 6)));
-  renderRecent();
   $("plY").textContent = x[1]; $("plM").textContent = `${x[2]} ${x[3]}`; $("plMeta").textContent = "Loading parts that fit…";
   $("plate").style.setProperty("--plate", COLORS[x[2]] || "var(--signal)");
   $("plate").classList.add("on");
@@ -561,11 +558,7 @@ async function pickBike(x, keepBoard){
 }
 $("browseBtn").onclick = () => openDrawer();
 $("plChange").onclick = () => { $("selYear").focus(); };
-function renderRecent(){
-  const r = JSON.parse(store.get("ps_recentBikes") || "[]");
-  $("recent").innerHTML = r.length ? `<div class="chips">${r.map((x, i) => `<button class="chip" type="button" data-r="${i}">${x[1]} ${esc(x[3])}</button>`).join("")}</div>` : "";
-  $("recent").querySelectorAll("[data-r]").forEach(b => b.onclick = () => pickBike(r[+b.dataset.r]));
-}
+try { localStorage.removeItem("ps_recentBikes"); } catch(e){}
 
 /* ============ auto pick ============ */
 function score(it){ const q = it.q || 0, lp = parseFloat(it.lp) || 0; return (S.goal === "maint" || S.goal === "gift" ? 0 : Math.min(18, Math.log10(1 + lp) * 7)) + (it.img ? 40 : 0) + (q >= MIN_STOCK ? 30 : q > 0 ? 8 : 0) + Math.min(20, Math.log10(1 + q) * 8) + (it.st === "NEW" ? 14 : 0) + (it.v ? 6 : 0); }

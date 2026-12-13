@@ -135,6 +135,31 @@
   .empty { border:1.5px dashed var(--line); border-radius:var(--r-md); padding:26px; text-align:center; color:var(--steel); margin-top:16px; }
   .empty .btn { margin-top:12px; }
 
+  /* brand checklists */
+  .stk { display:flex; gap:8px; align-items:center; font-size:15px; color:var(--steel); margin:12px 0 0; font-weight:500; }
+  .stk input { width:18px; height:18px; accent-color:var(--ink); }
+  #brandChips .chip small { font-weight:600; }
+  .bsec { border:1px solid var(--line); border-radius:var(--r-md); margin-top:14px; overflow:hidden; }
+  .bsec-h { display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--soft); flex-wrap:wrap; }
+  .bsec-h h3 { font:700 22px/1 var(--cond); margin:0; }
+  .bsec-h .cnt { color:var(--steel); font-size:14px; }
+  .bsec-h .sp { flex:1; }
+  .bsec-h select { border:1.5px solid var(--line); border-radius:var(--r-sm); padding:7px 30px 7px 10px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c2127' stroke-width='1.8'/%3E%3C/svg%3E") right 10px center/10px no-repeat; appearance:none; -webkit-appearance:none; font-size:15px; font-weight:600; }
+  .bsec-h select.ovr { border-color:var(--signal); box-shadow:0 0 0 2px rgba(242,183,5,.35); }
+  .bsec-h .lnk { background:none; border:0; font-size:14px; font-weight:600; text-decoration:underline; color:var(--ink); padding:2px 4px; }
+  .plist { max-height:430px; overflow:auto; }
+  .prow { display:grid; grid-template-columns:26px 56px minmax(0,1fr) auto; gap:12px; align-items:center; padding:9px 14px; border-top:1px solid var(--soft); cursor:pointer; }
+  .prow:hover { background:#fafbfb; }
+  .prow input { width:20px; height:20px; accent-color:var(--ink); }
+  .prow img { width:56px; height:48px; object-fit:contain; }
+  .prow .nm { display:block; font-weight:600; font-size:15px; line-height:1.25; }
+  .prow .meta { display:block; color:var(--steel); font-size:13px; margin-top:2px; }
+  .prow .pz { text-align:right; font-weight:700; font-size:15px; white-space:nowrap; }
+  .prow .pz s { display:block; color:var(--steel); font-weight:500; font-size:12px; }
+  .prow .pz em { display:block; font-style:normal; font-size:12px; font-weight:600; color:var(--go); }
+  .prow .pz em.lo { color:var(--warn); }
+  .prow.on { background:#fffbea; }
+  .plist .none { padding:14px; color:var(--steel); font-size:15px; }
   /* add-parts drawer */
   .drawer { margin-top:16px; border-top:1px solid var(--line); padding-top:16px; display:none; }
   .drawer.on { display:block; }
@@ -153,7 +178,8 @@
   /* offer */
   .sub-h { font-weight:600; font-size:15px; color:var(--steel); margin:18px 0 8px; }
   .sub-h:first-of-type { margin-top:0; }
-  .brand-ov { display:grid; grid-template-columns:1fr auto; gap:8px 12px; align-items:center; margin-top:8px; }
+  .brand-ov { display:grid; grid-template-columns:1fr auto; gap:8px 12px; align-items:center; margin-top:4px; max-width:460px; }
+  .brand-ov span { font-weight:600; }
   .brand-ov select { border:1.5px solid var(--line); border-radius:var(--r-sm); padding:7px 10px; background:#fff; font-size:15px; }
   details.more { margin-top:14px; }
   details.more summary { cursor:pointer; font-weight:600; color:var(--steel); font-size:15px; }
@@ -258,20 +284,27 @@
     <!-- 2. Parts -->
     <article class="step locked" id="s2">
       <div class="step-h"><span class="step-n">2</span><h2>Pick the parts</h2><p id="s2note"></p></div>
-      <div class="goal-row">
-        <div class="chips" id="goals" role="group" aria-label="What kind of parts"></div>
-      </div>
-      <div class="goal-row" style="margin-top:12px;">
-        <button class="btn primary" id="autoBtn" type="button">Pick parts for me</button>
-        <span class="sp"></span>
-        <div class="count" role="group" aria-label="How many parts"><span>How many</span><button class="chip" data-n="4" type="button">4</button><button class="chip" data-n="6" type="button">6</button><button class="chip" data-n="8" type="button">8</button></div>
-      </div>
+      <div class="sub-h" style="margin-top:0;">Brands that fit this bike</div>
+      <div class="chips" id="brandChips" role="group" aria-label="Brands"></div>
+      <label class="stk"><input type="checkbox" id="stockOnly" checked> Show in-stock parts only</label>
+      <div id="brandSecs"></div>
+      <details class="more" id="autoMore">
+        <summary>Not sure? Let Pitboard pick for you</summary>
+        <div class="chips" id="goals" role="group" aria-label="What kind of parts" style="margin-top:12px;"></div>
+        <div class="goal-row" style="margin-top:12px;">
+          <button class="btn primary" id="autoBtn" type="button">Pick parts for me</button>
+          <span class="sp"></span>
+          <div class="count" role="group" aria-label="How many parts"><span>How many</span><button class="chip" data-n="4" type="button">4</button><button class="chip" data-n="6" type="button">6</button><button class="chip" data-n="8" type="button">8</button></div>
+        </div>
+        <p class="hint">This replaces the parts below with an automatic mix.</p>
+      </details>
       <div class="qa">
         <label class="l" for="addQ">Add a part: type a WPS #, manufacturer # or description</label>
         <input class="in" id="addQ" type="search" autocomplete="off" placeholder="e.g. brake pads, fly helmet, 960-2514" role="combobox" aria-expanded="false" aria-controls="addSugg">
         <div class="sugg" id="addSugg" role="listbox" hidden></div>
         <p class="hint">Parts that fit this bike come first. <button class="browse-link" type="button" id="browseBtn">Browse everything that fits</button></p>
       </div>
+      <div class="sub-h" id="boardH">In the email</div>
       <div id="boardWrap"></div>
       <div class="drawer" id="drawer">
         <label class="l" for="findQ">Find a part</label>
@@ -285,16 +318,14 @@
     <!-- 3. Offer -->
     <article class="step locked" id="s3">
       <div class="step-h"><span class="step-n">3</span><h2>Set the offer</h2><p id="s3note"></p></div>
-      <div class="sub-h">Discount off MSRP</div>
+      <div class="sub-h">Discount for every brand</div>
       <div class="chips" id="discs" role="group" aria-label="Discount"></div>
       <div class="sub-h">Offer ends</div>
       <div class="chips" id="ends" role="group" aria-label="Offer ends"></div>
       <input type="date" class="in" id="endDate" style="max-width:220px;margin-top:10px;" hidden>
-      <details class="more" id="brandMore">
-        <summary>Different price for a brand</summary>
-        <p class="hint">MAP brands like Yoshimura show MSRP only, with "Ask for your price."</p>
-        <div class="brand-ov" id="brandOv"></div>
-      </details>
+      <div class="sub-h">Discount by brand</div>
+      <div class="brand-ov" id="brandOv"></div>
+      <p class="hint">MAP brands like Yoshimura show MSRP only, with "Ask for your price."</p>
     </article>
 
     <!-- 4. Message -->
@@ -397,7 +428,7 @@ function itemTitle(it){
 let VEH = [], META = {}, UNI = { groups:[], items:[] };
 const makeCache = {};
 const S = {
-  bike:null, fit:[], board:[], goal:"best", count:6, disc:10, brandOv:{}, endMode:"none", endIso:"",
+  bike:null, fit:[], board:[], brands:[], open:new Set(), goal:"best", count:6, disc:10, brandOv:{}, endMode:"none", endIso:"",
   tone:"friendly", subjEdited:false, msgEdited:false, tab:"email", cat:"all"
 };
 const dealer = () => ({ d:$("dName").value.trim(), p:cleanPhone($("dPhone").value), a:$("dAddr").value.trim(), e:$("dEmail").value.trim() });
@@ -526,8 +557,10 @@ async function pickBike(x, keepBoard){
   S.fit = fitted.concat(uni).filter(it => parseFloat(it.lp) > 0);
   const brands = new Set(fitted.map(it => it.b));
   $("plMeta").textContent = `${fitted.length.toLocaleString()} parts from ${brands.size} brands fit this bike`;
-  S.brandOv = {};
-  if (!keepBoard) { S.board = []; autoPick(); }
+  S.brandOv = {}; S.open = new Set();
+  const cnt = {}; for (const it of S.fit) cnt[it.b] = (cnt[it.b] || 0) + 1;
+  S.brands = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+  if (!keepBoard) S.board = [];
   render();
 }
 $("browseBtn").onclick = () => openDrawer();
@@ -559,17 +592,65 @@ function autoPick(){
     }
     if (picked.length >= S.count) break;
   }
-  S.board = picked;
+  S.board = picked; S.open = new Set(picked.map(it => it.b));
   if (!picked.length) toast("No in-stock matches for that. Try another kind of part.");
 }
 $("autoBtn").onclick = () => { autoPick(); render(); toast(S.board.length ? `Picked ${S.board.length} parts. Tap ✕ to swap any out.` : "No matches"); };
+
+/* ============ brands (classic flow: pick brands, check parts) ============ */
+const stockOk = it => !$("stockOnly").checked || (it.q || 0) >= MIN_STOCK;
+function rankedBrand(b){
+  return S.fit.filter(it => it.b === b).sort((x, y) => (!!y.v) - (!!x.v) || (y.st === "NEW") - (x.st === "NEW") || ((y.q || 0) >= MIN_STOCK) - ((x.q || 0) >= MIN_STOCK) || (y.qi > 0) - (x.qi > 0) || (y.q || 0) - (x.q || 0) || parseFloat(y.lp) - parseFloat(x.lp));
+}
+function autoBrand(b){
+  const seen = new Set(); let n = 0;
+  for (const it of rankedBrand(b)) { if (n >= 4) break; if ((it.q || 0) < MIN_STOCK || !it.img) continue; const f = norm(it.p || it.n); if (seen.has(f)) continue; seen.add(f); if (!S.board.some(x => x.s === it.s)) S.board.push(it); n++; }
+}
+function toggleBrand(b){
+  if (S.open.has(b)) { S.open.delete(b); S.board = S.board.filter(it => it.b !== b); }
+  else { S.open.add(b); autoBrand(b); }
+  render();
+}
+const PRICE_OPTS = () => [["def", S.disc ? `Default (${S.disc}% off)` : "Default (no discount)"], ["map", "MAP – MSRP only"], ["0", "No discount"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
+function priceSelect(b){
+  const v = brandSetting(b), dflt = (mapList().includes(norm(b)) || mapList().includes(norm(brandName(b)))) ? "map" : "def";
+  return `<select data-bp="${esc(b)}" class="${v !== dflt ? "ovr" : ""}" aria-label="Price for ${esc(brandName(b))}">${PRICE_OPTS().map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+}
+function renderBrands(){
+  $("brandChips").innerHTML = S.brands.map(([b, n]) => `<button class="chip" type="button" data-b="${esc(b)}" aria-pressed="${S.open.has(b)}">${esc(brandName(b))}<small>${n}</small></button>`).join("") || `<span class="hint">No parts in the WPS data fit this bike yet. Use the search below.</span>`;
+  $("brandChips").querySelectorAll("[data-b]").forEach(c => c.onclick = () => toggleBrand(c.dataset.b));
+  const inB = new Set(S.board.map(it => it.s));
+  const keep = {}; $("brandSecs").querySelectorAll(".bsec").forEach(sec => keep[sec.dataset.b] = sec.querySelector(".plist").scrollTop);
+  $("brandSecs").innerHTML = [...S.open].filter(b => S.brands.some(x => x[0] === b)).map(b => {
+    const all = rankedBrand(b), list = all.filter(stockOk), picked = all.filter(it => inB.has(it.s)).length;
+    return `<section class="bsec" data-b="${esc(b)}"><div class="bsec-h"><h3>${esc(brandName(b))}</h3><span class="cnt">${picked} of ${all.length} checked</span><span class="sp"></span>
+      <label class="sr" for="bp-${esc(norm(b))}">Price</label>${priceSelect(b)}
+      <button class="lnk" type="button" data-none="${esc(b)}">Uncheck all</button><button class="lnk" type="button" data-close="${esc(b)}">Remove brand</button></div>
+      <div class="plist">${list.length ? list.map(it => { const pr = priceOf(it), q = it.q || 0, on = inB.has(it.s); return `<label class="prow${on ? " on" : ""}"><input type="checkbox" data-s="${esc(it.s)}"${on ? " checked" : ""}>
+        ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : "<span></span>"}
+        <span><span class="nm">${esc(itemTitle(it))}</span><span class="meta">WPS ${esc(it.s)}${it.st === "NEW" ? " · New" : ""}${it.v ? "" : uniGroup(it.b) ? " · " + esc(uniGroup(it.b).badge.toLowerCase()) : ""}</span></span>
+        <span class="pz">${pr ? (pr.map ? money(pr.msrp) + "<s style='text-decoration:none'>MAP</s>" : pr.disc ? money(pr.price) + `<s>${money(pr.msrp)}</s>` : money(pr.msrp)) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? q + " in stock" : q ? "only " + q : "out of stock"}</em></span></label>`; }).join("")
+        : `<div class="none">No in-stock parts. Uncheck "Show in-stock parts only" to see all ${all.length}.</div>`}</div></section>`;
+  }).join("");
+  $("brandSecs").querySelectorAll(".bsec").forEach(sec => { if (keep[sec.dataset.b]) sec.querySelector(".plist").scrollTop = keep[sec.dataset.b]; });
+  const byS = Object.fromEntries(S.fit.map(it => [it.s, it]));
+  $("brandSecs").querySelectorAll("input[data-s]").forEach(cb => cb.onchange = () => {
+    const it = byS[cb.dataset.s]; if (!it) return;
+    if (cb.checked) { if (!S.board.some(x => x.s === it.s)) S.board.push(it); } else S.board = S.board.filter(x => x.s !== it.s);
+    render();
+  });
+  $("brandSecs").querySelectorAll("[data-none]").forEach(bt => bt.onclick = () => { S.board = S.board.filter(it => it.b !== bt.dataset.none); render(); });
+  $("brandSecs").querySelectorAll("[data-close]").forEach(bt => bt.onclick = () => toggleBrand(bt.dataset.close));
+  $("brandSecs").querySelectorAll("select[data-bp]").forEach(sel => sel.onchange = () => { S.brandOv[norm(sel.dataset.bp)] = sel.value; render(); });
+}
+$("stockOnly").onchange = () => render();
 
 /* ============ board ============ */
 const fits = it => !!(it.v && S.bike && it.v.includes(S.bike.vid));
 function badge(it){ const g = uniGroup(it.b); if (g && !it.v) return g.badge; return fits(it) ? "Fits" : "Recommended"; }
 function renderBoard(){
   const w = $("boardWrap");
-  if (!S.board.length) { w.innerHTML = `<div class="empty">No parts yet. Pick a kind of part and tap <b>Pick parts for me</b>, or <button class="btn ghost" type="button" id="openDrawer2">Browse parts</button></div>`; const b = $("openDrawer2"); if (b) b.onclick = openDrawer; return; }
+  if (!S.board.length) { w.innerHTML = `<div class="empty">No parts yet. Tap a brand above to see its parts, or search for a part.</div>`; const b = $("openDrawer2"); if (b) b.onclick = openDrawer; return; }
   w.innerHTML = `<div class="board">${S.board.map((it, i) => { const pr = priceOf(it); return `<div class="pc">
     <div class="ph">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}</div>
     <span class="tag${fits(it) || uniGroup(it.b) ? "" : " rec"}">${esc(it.st === "NEW" ? "New · " + badge(it) : badge(it))}</span>
@@ -683,7 +764,7 @@ $("endDate").oninput = () => { S.endIso = $("endDate").value; render(); };
 
 function renderBrandOv(){
   const bs = [...new Set(S.board.map(it => it.b))];
-  const opts = [["def", "Use the discount"], ["map", "MAP – MSRP only"], ["0", "No discount"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
+  const opts = PRICE_OPTS();
   $("brandOv").innerHTML = bs.map(b => `<span>${esc(brandName(b))}</span><select data-b="${esc(b)}">${opts.map(([v, t]) => `<option value="${v}"${v === brandSetting(b) ? " selected" : ""}>${t}</option>`).join("")}</select>`).join("") || `<span class="hint">Add parts first.</span>`;
   $("brandOv").querySelectorAll("select").forEach(s => s.onchange = () => { S.brandOv[norm(s.dataset.b)] = s.value; render(); });
 }
@@ -754,7 +835,8 @@ function render(keepDrawer){
   for (const id of ["s2", "s3", "s4", "s5"]) $(id).classList.toggle("locked", !has);
   $("s1").classList.toggle("done", has); $("s2").classList.toggle("done", parts);
   $("s2note").textContent = has ? `${S.board.length} picked` : "";
-  renderBoard(); renderBrandOv();
+  renderBrands(); renderBoard(); renderBrandOv();
+  $("boardH").textContent = S.board.length ? `In the email (${S.board.length})` : "In the email";
   if ($("drawer").classList.contains("on")) renderResults();
   const dt = offerTxt(), end = endInfo();
   $("s3note").textContent = dt ? `Save ${dt}${end ? ", ends " + end.short : ""}` : "MSRP only";

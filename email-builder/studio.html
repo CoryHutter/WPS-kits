@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pitboard · Customer Email Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#f2f3f0; --card:#ffffff; --ink:#1c2127; --steel:#5b6670; --line:#d5d9dc; --soft:#e8eaeb;
+    --signal:#f2b705; --signal-ink:#3a2c00; --go:#1f7a4d; --warn:#b4441c;
+    --r-lg:14px; --r-md:10px; --r-sm:7px;
+    --font: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 17px/1.45 var(--font); }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid var(--signal); outline-offset:2px; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* ---------- top bar ---------- */
+  .top { background:var(--ink); color:#fff; }
+  .top-in { max-width:1320px; margin:0 auto; padding:14px 22px; display:flex; align-items:center; gap:18px; }
+  .brand { font:800 26px/1 var(--cond); letter-spacing:.02em; display:flex; align-items:center; gap:10px; }
+  .brand i { display:inline-block; width:14px; height:22px; background:var(--signal); transform:skewX(-14deg); }
+  .brand small { font:500 15px/1 var(--font); color:#aab3ba; letter-spacing:0; }
+  .top .sp { flex:1; }
+  .dealer-btn { white-space:nowrap; max-width:60vw; overflow:hidden; text-overflow:ellipsis; background:transparent; border:1px solid #47515b; color:#fff; border-radius:999px; padding:8px 14px; font-weight:600; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .dealer-btn .dot { width:8px; height:8px; border-radius:50%; background:var(--go); }
+  .dealer-btn.missing .dot { background:var(--signal); }
+  .stamp { color:#8d969d; font-size:13px; }
+
+  /* ---------- layout ---------- */
+  .wrap { max-width:1320px; margin:0 auto; padding:26px 22px 120px; display:grid; grid-template-columns:minmax(0,1fr) 430px; gap:34px; align-items:start; }
+  @media (max-width:1060px){ .wrap { grid-template-columns:minmax(0,1fr); } .pv { display:none; } .pv.open { display:block; } }
+
+  .step { background:var(--card); border-radius:var(--r-lg); padding:22px 24px 24px; margin-bottom:18px; border:1px solid var(--line); }
+  .step-h { display:flex; align-items:baseline; gap:12px; margin-bottom:14px; }
+  .step-n { font:800 30px/1 var(--cond); color:var(--steel); min-width:26px; }
+  .step.done .step-n { color:var(--go); }
+  .step-h h2 { font:700 26px/1.1 var(--cond); margin:0; letter-spacing:.01em; }
+  .step-h p { margin:0 0 0 auto; color:var(--steel); font-size:14px; text-align:right; }
+  .step.locked { opacity:.45; pointer-events:none; }
+
+  label.l { display:block; font-weight:600; font-size:15px; color:var(--steel); margin:0 0 6px; }
+  .in { width:100%; border:1.5px solid var(--line); background:#fff; border-radius:var(--r-md); padding:12px 14px; font-size:18px; }
+  .in:focus { border-color:var(--ink); outline:none; box-shadow:0 0 0 3px rgba(242,183,5,.45); }
+  textarea.in { min-height:110px; resize:vertical; line-height:1.45; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .row { grid-template-columns:1fr; } }
+  .hint { color:var(--steel); font-size:14px; margin:8px 0 0; }
+
+  /* chips */
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:9px 15px; font-weight:600; font-size:16px; line-height:1.1; }
+  .chip:hover { border-color:var(--steel); }
+  .chip[aria-pressed="true"] { background:var(--signal); border-color:var(--signal); color:var(--signal-ink); }
+  .chip small { font-weight:500; opacity:.75; margin-left:4px; }
+
+  .btn { border:0; border-radius:var(--r-md); padding:14px 20px; font-weight:700; font-size:17px; background:var(--ink); color:#fff; display:inline-flex; align-items:center; gap:8px; justify-content:center; text-decoration:none; }
+  .btn.primary { background:var(--signal); color:var(--signal-ink); }
+  .btn.ghost { background:#fff; color:var(--ink); border:1.5px solid var(--line); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity:.4; cursor:not-allowed; }
+  .btn.big { padding:17px 22px; font-size:18px; }
+
+  /* ---------- bike search ---------- */
+  .bike-box { position:relative; }
+  .sugg { position:absolute; left:0; right:0; top:calc(100% + 6px); background:#fff; border:1px solid var(--line); border-radius:var(--r-md); box-shadow:0 14px 34px rgba(28,33,39,.16); z-index:20; max-height:360px; overflow:auto; padding:6px; }
+  .sugg button { display:flex; width:100%; text-align:left; border:0; background:none; padding:11px 12px; border-radius:var(--r-sm); gap:10px; align-items:baseline; font-size:17px; }
+  .sugg button b { font-weight:700; }
+  .sugg button span { color:var(--steel); font-size:14px; margin-left:auto; }
+  .sugg button.hl, .sugg button:hover { background:var(--soft); }
+  .recent { margin-top:12px; }
+  .recent .chip { font-size:14px; padding:7px 12px; }
+
+  /* the pit board plate — the one bold element */
+  .plate { display:none; margin-top:4px; background:var(--ink); color:#fff; border-radius:var(--r-md); padding:14px 18px 16px; position:relative; overflow:hidden; }
+  .plate.on { display:block; }
+  .plate::after { content:""; position:absolute; right:-18px; top:0; bottom:0; width:70px; background:var(--plate,var(--signal)); transform:skewX(-14deg); }
+  .plate .y { font:700 20px/1 var(--cond); color:var(--signal); }
+  .plate .m { font:800 46px/.95 var(--cond); text-transform:uppercase; letter-spacing:.01em; margin-top:4px; padding-right:60px; position:relative; z-index:1; }
+  .plate .meta { font-size:14px; color:#aab3ba; margin-top:8px; padding-right:64px; position:relative; z-index:1; }
+  .plate button { position:relative; z-index:1; margin-top:10px; background:transparent; color:#fff; border:1px solid #57616b; border-radius:999px; padding:6px 12px; font-size:14px; font-weight:600; }
+
+  /* ---------- parts board ---------- */
+  .goal-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .goal-row .sp { flex:1; }
+  .count { display:flex; gap:6px; align-items:center; color:var(--steel); font-size:15px; }
+  .count .chip { padding:7px 12px; font-size:15px; }
+  .board { display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:12px; margin-top:16px; }
+  .pc { border:1px solid var(--line); border-radius:var(--r-md); background:#fff; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .pc .ph { aspect-ratio:4/3; background:#fff; display:flex; align-items:center; justify-content:center; padding:10px; border-bottom:1px solid var(--soft); }
+  .pc .ph img { max-width:100%; max-height:100%; object-fit:contain; }
+  .pc .bd { padding:10px 12px 12px; display:flex; flex-direction:column; gap:3px; flex:1; }
+  .pc .br { font-size:13px; color:var(--steel); font-weight:600; }
+  .pc .nm { font-weight:600; font-size:15px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .pc .pr { margin-top:auto; padding-top:6px; font-weight:700; font-size:17px; }
+  .pc .pr s { color:var(--steel); font-weight:500; font-size:13px; margin-left:4px; }
+  .pc .tag { position:absolute; top:8px; left:8px; background:var(--ink); color:#fff; font-size:12px; font-weight:700; padding:3px 7px; border-radius:5px; }
+  .pc .tag.rec { background:var(--steel); }
+  .pc .ctl { position:absolute; top:6px; right:6px; display:flex; gap:4px; }
+  .pc .ctl button { width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.95); font-size:16px; line-height:1; display:flex; align-items:center; justify-content:center; }
+  .pc .ctl button:hover { border-color:var(--ink); }
+  .pc .low { color:var(--warn); font-size:12px; font-weight:600; }
+  .add-tile { border:1.5px dashed var(--line); border-radius:var(--r-md); background:transparent; min-height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--steel); font-weight:600; }
+  .add-tile b { font:800 40px/1 var(--cond); color:var(--ink); }
+  .add-tile:hover { border-color:var(--ink); color:var(--ink); }
+  .empty { border:1.5px dashed var(--line); border-radius:var(--r-md); padding:26px; text-align:center; color:var(--steel); margin-top:16px; }
+  .empty .btn { margin-top:12px; }
+
+  /* add-parts drawer */
+  .drawer { margin-top:16px; border-top:1px solid var(--line); padding-top:16px; display:none; }
+  .drawer.on { display:block; }
+  .drawer .cats { margin:10px 0 12px; }
+  .res { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; max-height:520px; overflow:auto; padding:2px; }
+  .ri { border:1px solid var(--line); border-radius:var(--r-md); background:#fff; padding:8px; display:flex; flex-direction:column; gap:4px; text-align:left; position:relative; }
+  .ri img { width:100%; aspect-ratio:4/3; object-fit:contain; }
+  .ri .nm { font-size:13.5px; font-weight:600; line-height:1.25; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .ri .br { font-size:12px; color:var(--steel); font-weight:600; }
+  .ri .pr { font-size:14px; font-weight:700; margin-top:auto; }
+  .ri.in-board { border-color:var(--signal); box-shadow:inset 0 0 0 2px var(--signal); }
+  .ri .plus { position:absolute; top:8px; right:8px; width:30px; height:30px; border-radius:50%; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .ri.in-board .plus { background:var(--signal); color:var(--signal-ink); }
+  .res-note { color:var(--steel); font-size:14px; margin:8px 0 0; }
+
+  /* offer */
+  .sub-h { font-weight:600; font-size:15px; color:var(--steel); margin:18px 0 8px; }
+  .sub-h:first-of-type { margin-top:0; }
+  .brand-ov { display:grid; grid-template-columns:1fr auto; gap:8px 12px; align-items:center; margin-top:8px; }
+  .brand-ov select { border:1.5px solid var(--line); border-radius:var(--r-sm); padding:7px 10px; background:#fff; font-size:15px; }
+  details.more { margin-top:14px; }
+  details.more summary { cursor:pointer; font-weight:600; color:var(--steel); font-size:15px; }
+
+  /* send */
+  .checks { list-style:none; padding:0; margin:0 0 16px; display:grid; gap:6px; }
+  .checks li { display:flex; gap:10px; align-items:center; font-size:16px; }
+  .checks li::before { content:""; width:20px; height:20px; border-radius:50%; border:2px solid var(--line); flex:none; }
+  .checks li.ok::before { background:var(--go) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E") center/16px no-repeat; border-color:var(--go); }
+  .checks li.opt { color:var(--steel); }
+  .send-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .send-row2 { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  @media (max-width:560px){ .send-row { grid-template-columns:1fr; } }
+  .saved { margin-top:18px; border-top:1px solid var(--line); padding-top:14px; }
+  .saved-list { display:grid; gap:8px; margin-top:10px; }
+  .sv { display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; background:#fff; }
+  .sv b { font-weight:700; }
+  .sv span { color:var(--steel); font-size:14px; }
+  .sv .sp { flex:1; }
+  .sv button { border:1px solid var(--line); background:#fff; border-radius:var(--r-sm); padding:6px 10px; font-size:14px; font-weight:600; }
+
+  /* ---------- preview ---------- */
+  .pv { position:sticky; top:18px; }
+  .pv-tabs { display:flex; gap:4px; background:var(--soft); padding:4px; border-radius:999px; margin-bottom:14px; }
+  .pv-tabs button { flex:1; border:0; background:transparent; border-radius:999px; padding:9px 10px; font-weight:600; font-size:15px; color:var(--steel); }
+  .pv-tabs button[aria-selected="true"] { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(28,33,39,.12); }
+  .phone { width:390px; max-width:100%; margin:0 auto; background:var(--ink); border-radius:46px; padding:12px; box-shadow:0 30px 60px -20px rgba(28,33,39,.45); }
+  .screen { background:#fff; border-radius:36px; overflow:hidden; height:min(760px, calc(100vh - 150px)); position:relative; }
+  .screen iframe { border:0; display:block; transform-origin:0 0; width:100%; height:100%; }
+  .screen iframe.mail { width:520px; }
+  .screen .blank { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; color:var(--steel); gap:10px; }
+  .screen .blank b { font:800 30px/1 var(--cond); color:var(--ink); }
+  .sms { padding:56px 14px 20px; height:100%; overflow:auto; background:#fff; font-family:-apple-system, system-ui, sans-serif; }
+  .sms .who { text-align:center; color:#8a8f94; font-size:12px; margin-bottom:14px; }
+  .sms .bubble { background:#e9e9eb; color:#111; padding:10px 14px; border-radius:20px 20px 20px 6px; font-size:16px; line-height:1.35; max-width:85%; white-space:pre-wrap; word-break:break-word; }
+  .sms .bubble a { color:#0a63d8; }
+  .pv-cap { text-align:center; color:var(--steel); font-size:14px; margin-top:12px; }
+  .pv-fab { display:none; }
+  @media (max-width:1060px){
+    .pv-fab { display:flex; position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:40; box-shadow:0 10px 26px rgba(28,33,39,.35); }
+    .pv.open { position:fixed; inset:0; z-index:50; background:rgba(28,33,39,.92); padding:16px 12px; overflow:auto; }
+    .pv.open .pv-tabs { max-width:390px; margin:0 auto 12px; }
+    .pv.open .pv-cap { color:#c9d0d5; }
+    .pv-close { display:block !important; margin:12px auto 0; }
+  }
+  .pv-close { display:none; }
+
+  /* dialog */
+  dialog { border:0; border-radius:var(--r-lg); padding:0; width:min(520px, calc(100vw - 24px)); box-shadow:0 30px 80px rgba(0,0,0,.35); }
+  dialog::backdrop { background:rgba(28,33,39,.55); }
+  .dlg { padding:24px; }
+  .dlg h3 { font:700 28px/1 var(--cond); margin:0 0 4px; }
+  .dlg p { color:var(--steel); margin:0 0 16px; font-size:15px; }
+  .dlg .f { margin-bottom:12px; }
+  .dlg .acts { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+
+  .toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%, 30px); background:var(--ink); color:#fff; padding:13px 20px; border-radius:999px; font-weight:600; opacity:0; transition:opacity .2s, transform .2s; z-index:60; pointer-events:none; max-width:calc(100vw - 30px); text-align:center; }
+  .toast.on { opacity:1; transform:translate(-50%,0); }
+  @media (prefers-reduced-motion: reduce){ .toast { transition:none; } }
+  .classic { color:#aab3ba; font-size:13px; text-decoration:underline; }
+  @media (max-width:760px){
+    .stamp, .brand small { display:none; }
+    .top-in { padding:12px 16px; }
+    .wrap { padding:16px 12px 110px; }
+    .step { padding:18px 16px 20px; }
+    .step-h { flex-wrap:wrap; }
+    .step-h p { flex-basis:100%; margin:4px 0 0; text-align:left; }
+    .plate .m { font-size:38px; }
+    .board { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .res { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .goal-row .count { width:100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><i aria-hidden="true"></i>Pitboard <small>Customer email studio</small></div>
+  <span class="sp"></span>
+  <span class="stamp" id="stamp"></span>
+  <button class="dealer-btn" id="dealerBtn" type="button"><span class="dot"></span><span id="dealerLbl">Set up your store</span></button>
+</div></header>
+
+<main class="wrap">
+  <section class="flow" aria-label="Build the email">
+
+    <!-- 1. Customer & bike -->
+    <article class="step" id="s1">
+      <div class="step-h"><span class="step-n">1</span><h2>Who's it for?</h2><p>Name is optional</p></div>
+      <div class="row">
+        <div><label class="l" for="cName">Customer first name</label><input class="in" id="cName" autocomplete="off" placeholder="Misty"></div>
+        <div class="bike-box">
+          <label class="l" for="bikeQ">Their bike</label>
+          <input class="in" id="bikeQ" autocomplete="off" placeholder="Type year and model: 2025 yz250f" role="combobox" aria-expanded="false" aria-controls="sugg">
+          <div class="sugg" id="sugg" role="listbox" hidden></div>
+        </div>
+      </div>
+      <div class="recent" id="recent"></div>
+      <div class="plate" id="plate" aria-live="polite">
+        <div class="y" id="plY"></div><div class="m" id="plM"></div><div class="meta" id="plMeta"></div>
+        <button type="button" id="plChange">Change bike</button>
+      </div>
+    </article>
+
+    <!-- 2. Parts -->
+    <article class="step locked" id="s2">
+      <div class="step-h"><span class="step-n">2</span><h2>Pick the parts</h2><p id="s2note"></p></div>
+      <div class="goal-row">
+        <div class="chips" id="goals" role="group" aria-label="What kind of parts"></div>
+      </div>
+      <div class="goal-row" style="margin-top:12px;">
+        <button class="btn primary" id="autoBtn" type="button">Pick parts for me</button>
+        <span class="sp"></span>
+        <div class="count" role="group" aria-label="How many parts"><span>How many</span><button class="chip" data-n="4" type="button">4</button><button class="chip" data-n="6" type="button">6</button><button class="chip" data-n="8" type="button">8</button></div>
+      </div>
+      <div id="boardWrap"></div>
+      <div class="drawer" id="drawer">
+        <label class="l" for="findQ">Find a part</label>
+        <input class="in" id="findQ" type="search" autocomplete="off" placeholder="Brake pads, Fly helmet, 960-2514 or a manufacturer #">
+        <div class="chips cats" id="cats" role="group" aria-label="Filter"></div>
+        <div class="res" id="res"></div>
+        <p class="res-note" id="resNote"></p>
+      </div>
+    </article>
+
+    <!-- 3. Offer -->
+    <article class="step locked" id="s3">
+      <div class="step-h"><span class="step-n">3</span><h2>Set the offer</h2><p id="s3note"></p></div>
+      <div class="sub-h">Discount off MSRP</div>
+      <div class="chips" id="discs" role="group" aria-label="Discount"></div>
+      <div class="sub-h">Offer ends</div>
+      <div class="chips" id="ends" role="group" aria-label="Offer ends"></div>
+      <input type="date" class="in" id="endDate" style="max-width:220px;margin-top:10px;" hidden>
+      <details class="more" id="brandMore">
+        <summary>Different price for a brand</summary>
+        <p class="hint">MAP brands like Yoshimura show MSRP only, with "Ask for your price."</p>
+        <div class="brand-ov" id="brandOv"></div>
+      </details>
+    </article>
+
+    <!-- 4. Message -->
+    <article class="step locked" id="s4">
+      <div class="step-h"><span class="step-n">4</span><h2>Say hello</h2><p>Fills in their name and bike</p></div>
+      <div class="chips" id="tones" role="group" aria-label="Message style"></div>
+      <div style="margin-top:14px;"><label class="l" for="subj">Subject line</label><input class="in" id="subj" autocomplete="off"></div>
+      <div style="margin-top:12px;"><label class="l" for="msg">Message</label><textarea class="in" id="msg"></textarea>
+      <p class="hint">[First Name], [BIKE] and [DISCOUNT] fill in on their own.</p></div>
+    </article>
+
+    <!-- 5. Send -->
+    <article class="step locked" id="s5">
+      <div class="step-h"><span class="step-n">5</span><h2>Send it</h2><p>Nothing is stored about the customer</p></div>
+      <ul class="checks" id="checks"></ul>
+      <div class="row">
+        <div><label class="l" for="cEmail">Customer email</label><input class="in" id="cEmail" type="email" autocomplete="off" placeholder="misty@email.com"></div>
+        <div><label class="l" for="cCell">Customer cell</label><input class="in" id="cCell" type="tel" autocomplete="off" placeholder="630-555-0100"></div>
+      </div>
+      <div class="send-row">
+        <button class="btn primary big" id="goEmail" type="button">Email</button>
+        <a class="btn big" id="goText" href="#">Text</a>
+      </div>
+      <p class="hint" id="sendHint">Email copies the finished email and opens your mail app with their address and subject filled in. Paste, then send. Text opens Messages with everything filled in.</p>
+      <div class="send-row2">
+        <button class="btn ghost" id="cpEmail" type="button">Copy email</button>
+        <button class="btn ghost" id="cpText" type="button">Copy text</button>
+        <button class="btn ghost" id="cpSubj" type="button">Copy subject</button>
+        <button class="btn ghost" id="nextCust" type="button">Same parts, next customer</button>
+      </div>
+      <div class="saved">
+        <div class="goal-row"><b style="font-weight:700;">Saved emails</b><span class="sp"></span><button class="btn ghost" id="saveBtn" type="button">Save this email</button></div>
+        <div class="saved-list" id="savedList"></div>
+      </div>
+    </article>
+    <p style="text-align:center;"><a class="classic" id="classicLink" href="./">Open the classic builder</a></p>
+  </section>
+
+  <aside class="pv" id="pv" aria-label="Preview">
+    <div class="pv-tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="email" type="button">Email</button>
+      <button role="tab" aria-selected="false" data-tab="text" type="button">Text</button>
+      <button role="tab" aria-selected="false" data-tab="page" type="button">Reserve</button>
+    </div>
+    <div class="phone"><div class="screen" id="screen">
+      <div class="blank" id="blank"><b>Your email shows up here</b><span>Type the customer's bike to start.</span></div>
+      <iframe id="frame" title="Email preview" hidden></iframe>
+      <div class="sms" id="smsView" hidden></div>
+    </div></div>
+    <p class="pv-cap" id="pvCap">This is exactly what lands on their phone.</p>
+    <button class="btn ghost pv-close" id="pvClose" type="button">Close preview</button>
+  </aside>
+</main>
+<button class="btn primary pv-fab" id="pvFab" type="button">Preview</button>
+
+<dialog id="dlg"><form class="dlg" method="dialog" id="dlgForm">
+  <h3>Your store</h3>
+  <p>Shows on every email. Customer requests go to the store email.</p>
+  <div class="f"><label class="l" for="dName">Store name</label><input class="in" id="dName" autocomplete="organization"></div>
+  <div class="f"><label class="l" for="dPhone">Phone</label><input class="in" id="dPhone" type="tel"></div>
+  <div class="f"><label class="l" for="dAddr">Address</label><input class="in" id="dAddr"></div>
+  <div class="f"><label class="l" for="dEmail">Email for customer requests</label><input class="in" id="dEmail" type="email"></div>
+  <div class="f"><label class="l" for="dMap">MAP brands (MSRP only, comma separated)</label><input class="in" id="dMap" placeholder="Yoshimura"></div>
+  <div class="acts"><button class="btn" value="ok" type="submit">Save store</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="yoshi.js"></script>
+<script>
+"use strict";
+/* ============ basics ============ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const cleanPhone = v => String(v || "").replace(/[^0-9()+.\-\s]/g, "").replace(/\s+/g, " ").trim();
+const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || "").trim());
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const skuKey = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const QUOTE = "https://coryhutter.github.io/WPS-kits/email-builder/quote.html";
+const COLORS = { "Yamaha":"#0a3a9c", "Honda":"#c8102e", "Kawasaki":"#1d7a1d", "Suzuki":"#d4a400", "KTM":"#e8650e", "Husqvarna":"#3d8fd1", "Gas-Gas":"#e0474c", "Gas Gas":"#e0474c" };
+const MIN_STOCK = 3;
+let toastT; function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
+
+function titleCase(s){
+  return String(s || "").toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase())
+    .replace(/\b(Kaw|Yam|Hon|Suz|Ktm|Hus|Ss|Cf|Oem|Mx|Atv|Utv|Abs|Led|Hd)\b/gi, m => m.toUpperCase()).replace(/\b(\d+)t\b/gi, "$1T");
+}
+const BRAND_NAMES = { "PSR":"PSR", "NGK":"NGK", "EBC":"EBC", "FMF":"FMF", "DRC":"DRC", "IMS":"IMS", "TBR":"TBR", "KFI":"KFI", "K&N":"K&N", "RFX":"RFX", "GBRAKES":"GBrakes", "PROX":"ProX", "HARDDRIVE":"HardDrive", "STOMPGRIP":"StompGrip", "HIFLOFILTRO":"HiFloFiltro", "HOTBODIES":"Hotbodies", "WORKS":"Works Connection", "TWIN AIR":"Twin Air" };
+const brandName = b => BRAND_NAMES[b] || titleCase(b);
+function itemTitle(it){
+  const y = window.yoshiTitle && yoshiTitle(it); if (y) return y;
+  const p = (it.p || "").trim(), n = titleCase(it.n);
+  if (!p) return n;
+  if (n.toLowerCase().includes(p.toLowerCase())) return n;
+  return titleCase(p) + " – " + n;
+}
+
+/* ============ state ============ */
+let VEH = [], META = {}, UNI = { groups:[], items:[] };
+const makeCache = {};
+const S = {
+  bike:null, fit:[], board:[], goal:"best", count:6, disc:10, brandOv:{}, endMode:"none", endIso:"",
+  tone:"friendly", subjEdited:false, msgEdited:false, tab:"email", cat:"all"
+};
+const dealer = () => ({ d:$("dName").value.trim(), p:cleanPhone($("dPhone").value), a:$("dAddr").value.trim(), e:$("dEmail").value.trim() });
+const bikeName = () => S.bike ? `${S.bike.year} ${S.bike.make} ${S.bike.model}` : "";
+const uniGroup = b => UNI.groups.find(g => g.key === b);
+
+/* ============ goals (what kind of parts) ============ */
+const GOALS = [
+  { k:"best", t:"Best sellers", rx:null },
+  { k:"maint", t:"Maintenance", rx:/filter|spark plug|brake pad|pads|chain|sprocket|battery|bearing|seal|gasket|clutch (plate|kit|pack)|friction|oil|cable|tire|tyre|tube|valve|piston|ring|coolant|brake shoe/i },
+  { k:"perf", t:"Performance", rx:/exhaust|slip-?on|full system|silencer|muffler|pipe|header|clutch|launch|power|fuel|intake|air ?box|spring|shock|fork|suspension|ecu|tuner|rekluse|big bore|cam|gear(ing)?/i },
+  { k:"prot", t:"Protection", rx:/guard|skid|plate|protect|slider|cover|armor|armour|shield|bash|deflector|frame|radiator|fender|number|plastic|lever guard|hand ?guard|brace/i },
+  { k:"comfort", t:"Comfort & tech", rx:/seat|grip|handlebar|\bbar\b|bars|lever|peg|footpeg|mirror|light|led|mount|intercom|bluetooth|headset|cardo|heated|windscreen|windshield|throttle|clamp|stand|tool/i },
+  { k:"gift", t:"Gift ideas", rx:null }
+];
+const CATS = [{ k:"all", t:"All that fit" }].concat(GOALS.filter(g => g.rx).map(g => ({ k:g.k, t:g.t })));
+const inGoal = (it, k) => { const g = GOALS.find(x => x.k === k); if (!g || !g.rx) return true; return g.rx.test((it.p || "") + " " + it.n); };
+
+/* ============ pricing ============ */
+const mapList = () => ($("dMap").value || "Yoshimura").split(",").map(norm).filter(Boolean);
+function brandSetting(b){ const k = norm(b); if (S.brandOv[k] !== undefined) return S.brandOv[k]; return (mapList().includes(k) || mapList().includes(norm(brandName(b)))) ? "map" : "def"; }
+function brandPct(b){ const s = brandSetting(b); if (s === "map") return { map:true, d:0 }; if (s === "def") return { map:false, d:S.disc }; const n = parseFloat(s); return { map:false, d: isFinite(n) && n > 0 && n < 100 ? n : 0 }; }
+function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const p = brandPct(it.b); const d = p.map ? 0 : p.d; return { msrp:lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc:d, map:p.map }; }
+function usedDiscs(){ const ds = new Set(); for (const it of S.board) { const p = brandPct(it.b); if (!p.map && p.d && priceOf(it)) ds.add(p.d); } return [...ds]; }
+function offerTxt(){ const ud = usedDiscs(); if (!ud.length) return ""; const d = Math.max(...ud); return (ud.length > 1 ? "up to " : "") + d + "%"; }
+
+/* ============ offer end ============ */
+function endIsoFor(mode){
+  const now = new Date(), pad = n => String(n).padStart(2, "0"), fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  if (mode === "weekend") { const d = new Date(now); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return fmt(d); }
+  if (mode === "2w") { const d = new Date(now); d.setDate(d.getDate() + 14); return fmt(d); }
+  if (mode === "month") return fmt(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  if (mode === "date") return S.endIso;
+  return "";
+}
+const shortDate = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month:"short", day:"numeric" });
+function endInfo(){
+  const iso = endIsoFor(S.endMode);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !offerTxt()) return null;
+  const dt = new Date(iso + "T12:00:00");
+  return { iso, long: dt.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }), short: shortDate(iso) };
+}
+
+/* ============ messages ============ */
+const TONES = [
+  { k:"friendly", t:"Friendly", m:"We picked out some of the best parts for your [BIKE]. Everything here is in stock now. Pick it up at our parts counter, or we can ship it right to your door." },
+  { k:"short", t:"Short and sweet", m:"A few hand-picked upgrades for your [BIKE], in stock and ready to go." },
+  { k:"newbike", t:"New bike", m:"Congrats again on your [BIKE]! These are the parts our riders add first. All in stock and ready when you are." },
+  { k:"service", t:"Service time", m:"Riding season is coming. Here's what your [BIKE] needs to stay sharp, all in stock so you're ready to ride." },
+  { k:"holiday", t:"Holiday gifts", m:"Shopping for a rider? Here are gift ideas that fit the [BIKE], in stock and ready to wrap." }
+];
+const greetLine = () => { const n = $("cName").value.trim(); return n ? `Hi ${n},` : "Hi there,"; };
+function fillText(t){
+  const n = $("cName").value.trim(), dt = offerTxt();
+  return String(t || "").replaceAll("[BIKE]", bikeName()).replace(/\[first ?name\]/gi, n || "there").replaceAll("[DISCOUNT]", dt || "").replace(/\s{2,}/g, " ").trim();
+}
+function autoSubject(){
+  if (!S.bike) return "";
+  const bs = [...new Set(S.board.map(it => brandName(it.b)))];
+  const list = bs.length > 2 ? bs.slice(0, 2).join(", ") + " & more" : bs.join(" & ");
+  const dt = offerTxt();
+  return `${list || "New parts"} for your ${S.bike.year} ${S.bike.model}${dt ? `, ${dt} off` : ", in stock now"}`;
+}
+
+/* ============ data ============ */
+async function init(){
+  const [v, m] = await Promise.all([fetch("data/vehicles.json").then(r => r.json()), fetch("data/meta.json").then(r => r.json())]);
+  VEH = v; META = m;
+  try {
+    const [cfg, data] = await Promise.all([fetch("data/universal-config.json").then(r => r.json()), fetch("data/universal.json").then(r => r.json())]);
+    UNI.groups = cfg.groups; UNI.items = data.items.filter(it => uniGroup(it.b));
+    for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
+  } catch(e){}
+  $("stamp").textContent = "Parts and stock from WPS, updated " + META.updated;
+  loadDealer(); renderRecent(); renderChips(); renderSaved();
+  $("msg").value = TONES[0].m;
+  render();
+  if (!dealer().d) setTimeout(() => $("dlg").showModal(), 400);
+  else $("bikeQ").focus({ preventScroll:true });
+}
+
+function loadDealer(){
+  const q = new URLSearchParams(location.search), map = { d:"dName", p:"dPhone", a:"dAddr", e:"dEmail" };
+  const fromLink = Object.keys(map).some(k => q.get(k));
+  for (const [k, id] of Object.entries(map)) {
+    const v = fromLink ? (q.get(k) || "").trim() : (store.get("ps_" + id) ?? store.get("eb_" + id) ?? "");
+    $(id).value = v; store.set("ps_" + id, v);
+  }
+  $("dMap").value = store.get("ps_dMap") ?? store.get("eb_mapBrands") ?? "Yoshimura";
+  if (fromLink) $("classicLink").href = "./" + location.search;
+  dealerLabel();
+}
+function dealerLabel(){ const d = dealer(); $("dealerLbl").textContent = d.d || "Set up your store"; $("dealerBtn").classList.toggle("missing", !d.d || !isEmail(d.e)); }
+
+/* ============ bike search ============ */
+let suggIdx = -1, suggList = [];
+function searchBikes(q){
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean); if (!toks.length) return [];
+  const year = toks.find(t => /^(19|20)\d{2}$/.test(t)), rest = toks.filter(t => t !== year).map(norm).filter(Boolean);
+  const out = [];
+  for (const x of VEH) {
+    if (year && String(x[1]) !== year) continue;
+    const mk = norm(x[2]), md = norm(x[3]), all = mk + md;
+    let score = 0, ok = true;
+    for (const t of rest) {
+      if (md === t) score += 50; else if (md.startsWith(t)) score += 30; else if (md.includes(t)) score += 15;
+      else if (mk.startsWith(t)) score += 10; else if (all.includes(t)) score += 5; else { ok = false; break; }
+    }
+    if (!ok || (!rest.length && !year)) continue;
+    out.push([score + (x[1] - 1990) / 100, x]);
+  }
+  out.sort((a, b) => b[0] - a[0]);
+  return out.slice(0, 9).map(o => o[1]);
+}
+function showSugg(){
+  const q = $("bikeQ").value.trim(), box = $("sugg");
+  suggList = q.length >= 2 ? searchBikes(q) : []; suggIdx = suggList.length ? 0 : -1;
+  if (!suggList.length) { box.hidden = true; $("bikeQ").setAttribute("aria-expanded", "false"); if (q.length >= 3) { box.innerHTML = `<div style="padding:12px;color:var(--steel)">No bike matches "${esc(q)}". Try the model, like yz250f or mt-09.</div>`; box.hidden = false; } return; }
+  box.innerHTML = suggList.map((x, i) => `<button type="button" role="option" data-i="${i}" class="${i === 0 ? "hl" : ""}"><b>${x[1]} ${esc(x[2])} ${esc(x[3])}</b></button>`).join("");
+  box.hidden = false; $("bikeQ").setAttribute("aria-expanded", "true");
+  box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); pickBike(suggList[+b.dataset.i]); });
+}
+$("bikeQ").oninput = showSugg;
+$("bikeQ").onfocus = showSugg;
+$("bikeQ").onblur = () => setTimeout(() => $("sugg").hidden = true, 120);
+$("bikeQ").onkeydown = e => {
+  if ($("sugg").hidden || !suggList.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); suggIdx = (suggIdx + (e.key === "ArrowDown" ? 1 : suggList.length - 1)) % suggList.length; [...$("sugg").children].forEach((b, i) => b.classList.toggle("hl", i === suggIdx)); }
+  if (e.key === "Enter") { e.preventDefault(); if (suggIdx >= 0) pickBike(suggList[suggIdx]); }
+  if (e.key === "Escape") $("sugg").hidden = true;
+};
+
+async function pickBike(x, keepBoard){
+  $("sugg").hidden = true; $("bikeQ").value = "";
+  S.bike = { vid:x[0], year:x[1], make:x[2], model:x[3] };
+  const recents = JSON.parse(store.get("ps_recentBikes") || "[]").filter(r => r[0] !== x[0]); recents.unshift(x); store.set("ps_recentBikes", JSON.stringify(recents.slice(0, 6)));
+  renderRecent();
+  $("plY").textContent = x[1]; $("plM").textContent = `${x[2]} ${x[3]}`; $("plMeta").textContent = "Loading parts that fit…";
+  $("plate").style.setProperty("--plate", COLORS[x[2]] || "var(--signal)");
+  $("plate").classList.add("on"); $("bikeQ").closest(".row").hidden = false;
+  const file = META.makeFiles[x[2]];
+  if (!makeCache[x[2]]) makeCache[x[2]] = file ? await fetch("data/m/" + file).then(r => r.json()).catch(() => []) : [];
+  const fitted = makeCache[x[2]].filter(it => it.v.includes(x[0]));
+  const uni = UNI.items.filter(it => !it.v || it.v.includes(x[0])).filter(it => { const g = uniGroup(it.b); return g && (!g.needsFit || it.v); });
+  S.fit = fitted.concat(uni).filter(it => parseFloat(it.lp) > 0);
+  const brands = new Set(fitted.map(it => it.b));
+  $("plMeta").textContent = `${fitted.length.toLocaleString()} parts from ${brands.size} brands fit this bike`;
+  S.brandOv = {};
+  if (!keepBoard) { S.board = []; autoPick(); }
+  render();
+}
+$("plChange").onclick = () => { $("plate").classList.remove("on"); $("bikeQ").focus(); };
+function renderRecent(){
+  const r = JSON.parse(store.get("ps_recentBikes") || "[]");
+  $("recent").innerHTML = r.length ? `<div class="chips">${r.map((x, i) => `<button class="chip" type="button" data-r="${i}">${x[1]} ${esc(x[3])}</button>`).join("")}</div>` : "";
+  $("recent").querySelectorAll("[data-r]").forEach(b => b.onclick = () => pickBike(r[+b.dataset.r]));
+}
+
+/* ============ auto pick ============ */
+function score(it){ const q = it.q || 0, lp = parseFloat(it.lp) || 0; return (S.goal === "maint" || S.goal === "gift" ? 0 : Math.min(18, Math.log10(1 + lp) * 7)) + (it.img ? 40 : 0) + (q >= MIN_STOCK ? 30 : q > 0 ? 8 : 0) + Math.min(20, Math.log10(1 + q) * 8) + (it.st === "NEW" ? 14 : 0) + (it.v ? 6 : 0); }
+function autoPick(){
+  if (!S.bike) return;
+  let pool = S.fit.filter(it => it.img && (it.q || 0) >= MIN_STOCK && inGoal(it, S.goal));
+  if (S.goal === "gift") pool = pool.filter(it => parseFloat(it.lp) >= 15 && parseFloat(it.lp) <= 150);
+  else if (S.goal !== "maint") pool = pool.filter(it => parseFloat(it.lp) >= 15); // skip small hardware unless it's a maintenance email
+  if (S.goal !== "comfort" && S.goal !== "gift") pool = pool.filter(it => it.v); // keep fitted parts first
+  if (pool.length < S.count) pool = S.fit.filter(it => it.img && (it.q || 0) > 0 && inGoal(it, S.goal));
+  pool.sort((a, b) => score(b) - score(a));
+  const picked = [], perBrand = {}, fams = new Set();
+  const fam = it => norm(it.p || it.n).slice(0, 18);
+  for (const pass of [2, 3, 99]) {
+    for (const it of pool) {
+      if (picked.length >= S.count) break;
+      if (picked.includes(it) || fams.has(fam(it))) continue;
+      if ((perBrand[it.b] || 0) >= pass) continue;
+      picked.push(it); fams.add(fam(it)); perBrand[it.b] = (perBrand[it.b] || 0) + 1;
+    }
+    if (picked.length >= S.count) break;
+  }
+  S.board = picked;
+  if (!picked.length) toast("No in-stock matches for that. Try another kind of part.");
+}
+$("autoBtn").onclick = () => { autoPick(); render(); toast(S.board.length ? `Picked ${S.board.length} parts. Tap ✕ to swap any out.` : "No matches"); };
+
+/* ============ board ============ */
+const fits = it => !!(it.v && S.bike && it.v.includes(S.bike.vid));
+function badge(it){ const g = uniGroup(it.b); if (g && !it.v) return g.badge; return fits(it) ? "Fits" : "Recommended"; }
+function renderBoard(){
+  const w = $("boardWrap");
+  if (!S.board.length) { w.innerHTML = `<div class="empty">No parts yet. Pick a kind of part and tap <b>Pick parts for me</b>, or <button class="btn ghost" type="button" id="openDrawer2">Browse parts</button></div>`; const b = $("openDrawer2"); if (b) b.onclick = openDrawer; return; }
+  w.innerHTML = `<div class="board">${S.board.map((it, i) => { const pr = priceOf(it); return `<div class="pc">
+    <div class="ph">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}</div>
+    <span class="tag${fits(it) || uniGroup(it.b) ? "" : " rec"}">${esc(it.st === "NEW" ? "New · " + badge(it) : badge(it))}</span>
+    <div class="ctl">${i ? `<button type="button" data-up="${i}" aria-label="Move earlier">↑</button>` : ""}<button type="button" data-rm="${i}" aria-label="Remove">✕</button></div>
+    <div class="bd"><span class="br">${esc(brandName(it.b))}</span><span class="nm">${esc(itemTitle(it))}</span>
+    <span class="pr">${pr ? (pr.map ? money(pr.msrp) + `<s style="text-decoration:none">MAP</s>` : pr.disc ? money(pr.price) + `<s>${money(pr.msrp)}</s>` : money(pr.msrp)) : ""}</span>
+    ${(it.q || 0) < MIN_STOCK ? `<span class="low">${it.q ? "Only " + it.q + " left at WPS" : "Out of stock at WPS"}</span>` : ""}</div></div>`; }).join("")}
+    <button class="add-tile" type="button" id="openDrawer"><b>+</b>Add a part</button></div>`;
+  w.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.board.splice(+b.dataset.rm, 1); render(); });
+  w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; [S.board[i - 1], S.board[i]] = [S.board[i], S.board[i - 1]]; render(); });
+  $("openDrawer").onclick = openDrawer;
+}
+function openDrawer(){ $("drawer").classList.add("on"); renderResults(); $("findQ").focus(); $("drawer").scrollIntoView({ behavior:"smooth", block:"start" }); }
+
+/* ============ find parts (fitted + whole WPS catalog) ============ */
+const SKU_CHUNKS = {};
+async function findSku(s){ const k = skuKey(s); if (k.length < 3) return null; const local = S.fit.find(it => skuKey(it.s) === k); if (local) return local; const f = k.slice(0, 3); if (!SKU_CHUNKS[f]) SKU_CHUNKS[f] = fetch("data/sku/" + f + ".json").then(r => r.ok ? r.json() : {}).catch(() => ({})); const row = (await SKU_CHUNKS[f])[k]; return row || null; }
+let SEARCH = null;
+function loadSearch(){ if (!SEARCH) SEARCH = fetch("data/search.txt").then(r => r.ok ? r.text() : "").then(txt => { const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t"); return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p:p || "", q:+q || 0, m:m || "" }; it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + (b === "YOSHIMURA" ? " " + itemTitle(it) : "")).toLowerCase(); return it; }); }).catch(() => []); return SEARCH; }
+let findSeq = 0;
+async function renderResults(){
+  const seq = ++findSeq, q = $("findQ").value.trim(), ql = q.toLowerCase(), words = ql.split(/\s+/).filter(w => w.length > 1 || /\d/.test(w));
+  const inB = new Set(S.board.map(it => it.s));
+  let list = [], note = "";
+  const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + (it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
+  const fitHits = S.fit.filter(it => inGoal(it, S.cat) && (!words.length || words.every(w => hay(it).includes(w)))).sort((a, b) => score(b) - score(a));
+  list = fitHits.slice(0, 40);
+  if (words.length && q.length >= 3) {
+    const all = await loadSearch(); if (seq !== findSeq) return;
+    const fitSet = new Set(S.fit.map(it => it.s)), k = skuKey(q);
+    const extra = all.filter(it => !fitSet.has(it.s) && (words.every(w => it.h.includes(w)) || (it.m && skuKey(it.m) === k)))
+      .sort((a, b) => ((b.m && skuKey(b.m) === k) || skuKey(b.s) === k ? 1e6 : 0) - ((a.m && skuKey(a.m) === k) || skuKey(a.s) === k ? 1e6 : 0) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q).slice(0, 16);
+    const full = (await Promise.all(extra.map(e => findSku(e.s)))).filter(Boolean); if (seq !== findSeq) return;
+    if (full.length) note = `${fitHits.length} fit this bike. ${full.length} more from the whole WPS catalog show as "Recommended."`;
+    list = list.slice(0, 24).concat(full);
+  } else note = fitHits.length > 40 ? `Showing 40 of ${fitHits.length} parts that fit. Type to narrow it down.` : "";
+  if (!list.length) note = q ? `Nothing matches "${q}". Try fewer words, a WPS # or a manufacturer #.` : "No parts in this group fit this bike.";
+  $("resNote").textContent = note;
+  $("res").innerHTML = list.map(it => { const pr = priceOf(it); return `<button type="button" class="ri${inB.has(it.s) ? " in-board" : ""}" data-s="${esc(it.s)}"><span class="plus" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span>${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<span class="br">${esc(brandName(it.b))}${fits(it) ? " · Fits" : ""}</span><span class="nm">${esc(itemTitle(it))}</span><span class="pr">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}${(it.q || 0) < MIN_STOCK ? ` <small style="color:var(--warn);font-weight:600">${it.q ? "low stock" : "out"}</small>` : ""}</span></button>`; }).join("");
+  const byS = Object.fromEntries(list.map(it => [it.s, it]));
+  $("res").querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+    const it = byS[b.dataset.s], i = S.board.findIndex(x => x.s === it.s);
+    if (i >= 0) S.board.splice(i, 1); else { S.board.push(it); toast("Added " + itemTitle(it).slice(0, 48)); }
+    render(true);
+  });
+}
+let findT; $("findQ").oninput = () => { clearTimeout(findT); findT = setTimeout(renderResults, 220); };
+
+/* ============ chips ============ */
+function chipGroup(el, items, cur, on){
+  el.innerHTML = items.map(x => `<button class="chip" type="button" data-k="${x.k}" aria-pressed="${x.k === cur}">${esc(x.t)}${x.s ? `<small>${esc(x.s)}</small>` : ""}</button>`).join("");
+  el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => on(b.dataset.k));
+}
+function renderChips(){
+  chipGroup($("goals"), GOALS, S.goal, k => { S.goal = k; renderChips(); if (S.bike) { autoPick(); render(); } });
+  document.querySelectorAll(".count .chip").forEach(b => { b.setAttribute("aria-pressed", String(+b.dataset.n === S.count)); b.onclick = () => { S.count = +b.dataset.n; renderChips(); if (S.bike) { autoPick(); render(); } }; });
+  chipGroup($("cats"), CATS, S.cat, k => { S.cat = k; renderChips(); renderResults(); });
+  chipGroup($("discs"), [0, 5, 10, 15, 20, 25].map(n => ({ k:String(n), t: n ? n + "% off" : "No discount" })), String(S.disc), k => { S.disc = +k; renderChips(); render(); });
+  const e = endPreview();
+  chipGroup($("ends"), [{ k:"none", t:"No end date" }, { k:"weekend", t:"This weekend", s:e.weekend }, { k:"2w", t:"Two weeks", s:e["2w"] }, { k:"month", t:"End of month", s:e.month }, { k:"date", t:"Pick a date" }], S.endMode, k => { S.endMode = k; $("endDate").hidden = k !== "date"; if (k === "date") $("endDate").focus(); renderChips(); render(); });
+  chipGroup($("tones"), TONES, S.tone, k => { S.tone = k; $("msg").value = TONES.find(t => t.k === k).m; S.msgEdited = false; renderChips(); render(); });
+}
+function endPreview(){ return { weekend:shortDate(endIsoFor("weekend")), "2w":shortDate(endIsoFor("2w")), month:shortDate(endIsoFor("month")) }; }
+$("endDate").oninput = () => { S.endIso = $("endDate").value; render(); };
+
+function renderBrandOv(){
+  const bs = [...new Set(S.board.map(it => it.b))];
+  const opts = [["def", "Use the discount"], ["map", "MAP – MSRP only"], ["0", "No discount"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
+  $("brandOv").innerHTML = bs.map(b => `<span>${esc(brandName(b))}</span><select data-b="${esc(b)}">${opts.map(([v, t]) => `<option value="${v}"${v === brandSetting(b) ? " selected" : ""}>${t}</option>`).join("")}</select>`).join("") || `<span class="hint">Add parts first.</span>`;
+  $("brandOv").querySelectorAll("select").forEach(s => s.onchange = () => { S.brandOv[norm(s.dataset.b)] = s.value; render(); });
+}
+
+/* ============ email HTML (same look dealers approved in the classic builder) ============ */
+function quoteParams(forText){
+  const d = dealer(), end = endInfo(), bs = [...new Set(S.board.map(it => it.b))];
+  return QUOTE + "?" + new URLSearchParams({
+    d:d.d, e:d.e, p:d.p, a:d.a, bk:bikeName(), mk:S.bike.make, s:S.board.map(it => it.s).join(","),
+    c:(COLORS[S.bike.make] || "#1f2937").replace("#", ""), pr:"1", dc:String(S.disc),
+    map:bs.filter(b => brandPct(b).map).join(","), bd:bs.filter(b => !brandPct(b).map).map(b => b + ":" + brandPct(b).d).join(","),
+    r:new Date().toLocaleDateString("en-CA") + " " + bikeName(), x:end ? end.iso : ""
+  }).toString() + (forText ? "&v=1" : "");
+}
+function emailHTML(){
+  if (!S.bike || !S.board.length) return "";
+  const C = COLORS[S.bike.make] || "#1f2937", F = "font-family:Arial,Helvetica,sans-serif;", d = dealer();
+  const dn = esc(d.d || "[STORE NAME]"), dp = esc(d.p || "[STORE PHONE]"), da = esc(d.a || "[ADDRESS]");
+  const dt = offerTxt(), end = endInfo(), qOK = isEmail(d.e), qBase = qOK ? quoteParams(false) : "";
+  const qUrl = pre => esc(qBase + (pre ? "&pre=" + encodeURIComponent(pre) : ""));
+  const tel = `<a href="tel:${esc(d.p.replace(/[^0-9+]/g, ""))}" style="color:#ffcc00;text-decoration:none;">${dp}</a>`;
+  const bs = [...new Set(S.board.map(it => brandName(it.b)))];
+  const msg = esc(fillText($("msg").value)).replace(/\n/g, "<br>");
+  const card = (it, i) => { const pr = priceOf(it); return `<tr><td align="center" style="padding:${i ? "34px" : "18px"} 0 0;${F}text-align:center;">
+${i ? `<div style="height:1px;background:#e5e5e5;margin:0 24px 30px;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}
+${it.img ? `<a href="${esc(it.img)}" style="text-decoration:none;"><img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="400" style="display:block;width:100%;max-width:400px;height:auto;max-height:320px;object-fit:contain;margin:0 auto;border:0;"></a>` : ""}
+<div style="padding:16px 20px 0;">
+<div style="font-size:18px;color:#6b7280;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">${esc(brandName(it.b))}</div>
+<div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:16px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;margin-top:8px;">${it.st === "NEW" ? "NEW · " : ""}${esc(uniGroup(it.b) && !it.v ? uniGroup(it.b).badge : fits(it) ? "FITS YOUR " + S.bike.year : "RECOMMENDED")}</div>
+<div style="font-size:34px;font-weight:bold;color:#111827;margin:12px 0 8px;line-height:1.25;">${esc(itemTitle(it))}</div>
+${!pr ? "" : pr.map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(pr.msrp)}</div><div style="font-size:24px;color:#6b7280;margin-top:2px;">MSRP · Ask for your price</div>`
+ : pr.disc ? `<div style="font-size:25px;color:#6b7280;text-decoration:line-through;">MSRP ${money(pr.msrp)}</div><div style="font-size:43px;font-weight:900;color:#0e0e0e;margin-top:2px;">${money(pr.price)} <span style="display:inline-block;background:${C};color:#fff;font-size:21px;font-weight:bold;letter-spacing:1px;padding:3px 8px;vertical-align:middle;">${pr.disc}% OFF</span></div>`
+ : `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(pr.msrp)}</div>`}
+<div style="font-size:21px;color:#6b7280;margin-top:6px;">Part # ${esc(it.s)}</div>
+${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0;"><tr><td style="background:#0e0e0e;"><a href="${qUrl(it.s)}" style="display:block;padding:16px 18px;font-size:21px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#ffffff;text-decoration:none;${F}">Reserve this part</a></td></tr></table>` : ""}
+</div></td></tr>`; };
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:0;">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;background:#ffffff;">
+<tr><td align="center" style="background:#0e0e0e;border-bottom:6px solid ${C};padding:30px 18px 28px;${F}color:#ffffff;text-align:center;">
+<div style="font-size:16px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#bdbdbd;">${dn}</div>
+<div style="font-family:'Arial Narrow',Arial,sans-serif;font-size:40px;font-weight:bold;text-transform:uppercase;margin-top:12px;line-height:1.05;">Picked for your ${esc(bikeName())}</div>
+<div style="font-size:20px;color:#bdbdbd;margin-top:10px;">${esc(bs.join(" · "))}</div>
+</td></tr>
+<tr><td align="center" style="padding:30px 22px 6px;${F}font-size:30px;color:#1f2937;line-height:1.45;text-align:center;">${esc(greetLine())}<br><br>${msg}</td></tr>
+${dt ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#ffcc00;padding:18px 18px;text-align:center;${F}font-size:34px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">Save ${esc(dt)} off MSRP${end ? `<div style="font-size:21px;font-weight:bold;letter-spacing:1.5px;margin-top:8px;">Offer ends ${esc(end.long)}</div>` : ""}</td></tr></table></td></tr>` : ""}
+<tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${S.board.map(card).join("")}</table></td></tr>
+<tr><td align="center" style="padding:40px 16px 8px;${F}text-align:center;">
+${qOK ? `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;margin:0 auto 12px;"><tr><td align="center" style="background:#0e0e0e;text-align:center;"><a href="${qUrl("")}" style="display:block;padding:18px 16px;${F}font-size:26px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;">Pick your parts &amp; reserve</a></td></tr></table><div style="${F}font-size:25px;color:#6b7280;margin-bottom:14px;text-align:center;">or</div>` : ""}
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;margin:0 auto;"><tr><td align="center" style="background:${C};padding:20px 16px 18px;${F}text-align:center;color:#ffffff;">
+<div style="font-size:40px;font-weight:900;letter-spacing:1px;line-height:1.1;">${tel}</div>
+<div style="font-size:22px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;margin-top:8px;">Call to order</div></td></tr></table>
+<div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
+</td></tr>
+<tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
+${dn} · ${da} · ${dp}<br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
+</table></td></tr></table>`;
+}
+function smsText(){
+  if (!S.bike || !S.board.length || !isEmail(dealer().e)) return "";
+  const d = dealer(), dt = offerTxt(), end = endInfo();
+  return `${greetLine()} it's ${d.d || "your dealer"}. We picked out parts for your ${bikeName()} that are in stock now${dt ? `, and you save ${dt} off MSRP` : ""}${end ? ` through ${end.short}` : ""}. See them and reserve yours here:\n${quoteParams(true)}${d.p ? `\nQuestions? Call ${d.p}.` : ""}`;
+}
+
+/* ============ render ============ */
+let lastFrame = "";
+function render(keepDrawer){
+  const has = !!S.bike, parts = S.board.length > 0;
+  for (const id of ["s2", "s3", "s4", "s5"]) $(id).classList.toggle("locked", !has);
+  $("s1").classList.toggle("done", has); $("s2").classList.toggle("done", parts);
+  $("s2note").textContent = has ? `${S.board.length} picked` : "";
+  renderBoard(); renderBrandOv();
+  if ($("drawer").classList.contains("on")) renderResults();
+  const dt = offerTxt(), end = endInfo();
+  $("s3note").textContent = dt ? `Save ${dt}${end ? ", ends " + end.short : ""}` : "MSRP only";
+  if (!S.subjEdited) $("subj").value = autoSubject();
+  // checklist
+  const d = dealer(), ce = $("cEmail").value.trim(), cc = cleanPhone($("cCell").value).replace(/[^0-9]/g, "");
+  const checks = [
+    [has && parts, has && parts ? `${S.board.length} parts for the ${bikeName()}` : "Pick a bike and some parts"],
+    [!!d.d && !!d.p, d.d ? `Store info: ${d.d}` : "Add your store info (top right)"],
+    [isEmail(d.e), isEmail(d.e) ? "Reserve buttons are on" : "Add the store email to turn on Reserve buttons and texts"],
+    [isEmail(ce) || cc.length >= 10, isEmail(ce) || cc.length >= 10 ? "Customer contact added" : "Add the customer's email or cell below", true]
+  ];
+  $("checks").innerHTML = checks.map(([ok, t, opt]) => `<li class="${ok ? "ok" : opt ? "opt" : ""}">${esc(t)}</li>`).join("");
+  const n = $("cName").value.trim();
+  $("goEmail").textContent = n ? `Email ${n}` : "Email";
+  const sms = smsText(), apple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+  $("goText").textContent = n ? `Text ${n}` : "Text";
+  $("goText").href = sms ? "sms:" + (cc.length >= 7 ? cc : "") + (apple ? "&" : "?") + "body=" + encodeURIComponent(sms) : "#";
+  $("goText").setAttribute("aria-disabled", String(!sms));
+  $("goEmail").disabled = !(has && parts);
+  // preview
+  const html = emailHTML();
+  $("blank").hidden = !!html && S.tab !== "text" || (S.tab === "text" && !!sms);
+  if (!html) { $("blank").querySelector("b").textContent = has ? "Add some parts" : "Your email shows up here"; $("blank").querySelector("span").textContent = has ? "Tap Pick parts for me, or add your own." : "Type the customer's bike to start."; }
+  $("frame").hidden = !html || S.tab === "text";
+  $("smsView").hidden = S.tab !== "text" || !sms;
+  if (S.tab === "email" && html) {
+    const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>${html}</body></html>`;
+    if (doc !== lastFrame) { const y = $("frame").contentWindow ? $("frame").contentWindow.scrollY : 0; $("frame").srcdoc = doc; lastFrame = doc; $("frame").onload = () => { try { $("frame").contentWindow.scrollTo(0, y); } catch(e){} }; }
+    fitMail(true);
+    $("pvCap").textContent = "This is how it looks on their phone.";
+  } else if (S.tab === "page" && html) {
+    const u = isEmail(d.e) ? quoteParams(true) : "";
+    fitMail(false);
+    if (u) { if (lastFrame !== u) { $("frame").removeAttribute("srcdoc"); $("frame").src = u; lastFrame = u; } $("pvCap").textContent = "The page customers see when they tap your text link."; }
+    else { $("frame").hidden = true; $("blank").hidden = false; $("blank").querySelector("b").textContent = "Add the store email"; $("blank").querySelector("span").textContent = "The Reserve page sends requests to the store email."; $("pvCap").textContent = ""; }
+  } else if (S.tab === "text") {
+    if (sms) { $("smsView").innerHTML = `<div class="who">Text Message · Today</div><div class="bubble">${esc(sms).replace(/(https:\/\/\S+)/, '<a>coryhutter.github.io/…/quote.html</a>')}</div>`; $("pvCap").textContent = "The link opens your parts with big photos and Reserve buttons."; }
+    else { $("blank").hidden = false; $("blank").querySelector("b").textContent = has && parts ? "Add the store email" : "Your text shows up here"; $("blank").querySelector("span").textContent = has && parts ? "Texts link to the Reserve page, which needs the store email." : "Pick a bike and parts first."; $("pvCap").textContent = ""; }
+  }
+  $("pvFab").textContent = parts ? `Preview (${S.board.length})` : "Preview";
+}
+
+function fitMail(on){
+  const f = $("frame"), sc = $("screen");
+  f.classList.toggle("mail", on);
+  if (!on) { f.style.transform = ""; f.style.height = ""; return; }
+  const k = sc.clientWidth / 520; f.style.transform = `scale(${k})`; f.style.height = (sc.clientHeight / k) + "px";
+}
+addEventListener("resize", () => { if (S.tab === "email") fitMail(true); });
+/* ============ preview tabs ============ */
+document.querySelectorAll(".pv-tabs button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; lastFrame = ""; document.querySelectorAll(".pv-tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b))); render(); });
+$("pvFab").onclick = () => { $("pv").classList.add("open"); document.body.style.overflow = "hidden"; lastFrame = ""; render(); requestAnimationFrame(() => S.tab === "email" && fitMail(true)); };
+$("pvClose").onclick = () => { $("pv").classList.remove("open"); document.body.style.overflow = ""; };
+
+/* ============ inputs ============ */
+$("cName").oninput = () => render();
+$("cEmail").oninput = $("cCell").oninput = () => render();
+$("subj").oninput = () => { S.subjEdited = $("subj").value.trim() !== ""; };
+$("msg").oninput = () => { S.msgEdited = true; render(); };
+$("dealerBtn").onclick = () => $("dlg").showModal();
+$("dlgForm").onsubmit = () => { for (const id of ["dName", "dPhone", "dAddr", "dEmail"]) store.set("ps_" + id, $(id).value.trim()); store.set("ps_dMap", $("dMap").value.trim()); dealerLabel(); render(); toast("Store saved"); setTimeout(() => { if (!S.bike) $("bikeQ").focus(); }, 50); };
+
+/* ============ send ============ */
+async function copyHtml(){
+  const html = emailHTML(); if (!html) return false;
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type:"text/html" }), "text/plain": new Blob([tmp.innerText], { type:"text/plain" }) })]); return true; }
+  catch(e) { tmp.style.cssText = "position:fixed;left:-9999px;top:0;width:520px"; document.body.appendChild(tmp); const r = document.createRange(); r.selectNodeContents(tmp); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand("copy"); } catch(_){} sel.removeAllRanges(); tmp.remove(); return ok; }
+}
+async function copyText(t, ok){ try { await navigator.clipboard.writeText(t); } catch(e){ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } toast(ok); }
+$("goEmail").onclick = async () => {
+  const em = $("cEmail").value.trim();
+  if (!isEmail(em)) { $("cEmail").focus(); toast("Add the customer's email first"); return; }
+  const ok = await copyHtml();
+  toast(ok ? "Email copied. Paste it into the message, then send." : "Copy didn't work in this browser. Use Copy email.");
+  location.href = "mailto:" + encodeURIComponent(em) + "?subject=" + encodeURIComponent($("subj").value);
+};
+$("goText").onclick = e => { if ($("goText").getAttribute("aria-disabled") === "true") { e.preventDefault(); toast(S.board.length ? "Add the store email (top right) to turn on texts" : "Pick a bike and parts first"); } };
+$("cpEmail").onclick = async () => toast((await copyHtml()) ? "Email copied. Paste it into a new message." : "Pick a bike and parts first");
+$("cpText").onclick = () => { const t = smsText(); if (t) copyText(t, "Text copied"); else toast("Add the store email to turn on texts"); };
+$("cpSubj").onclick = () => copyText($("subj").value, "Subject copied");
+$("nextCust").onclick = () => { for (const id of ["cName", "cEmail", "cCell"]) $(id).value = ""; render(); $("cName").focus(); toast("Ready for the next customer. Same parts and offer."); };
+
+/* ============ saved emails ============ */
+const getSaved = () => { try { return JSON.parse(store.get("ps_saved") || "[]"); } catch(e){ return []; } };
+function renderSaved(){
+  const sv = getSaved();
+  $("savedList").innerHTML = sv.length ? sv.map((x, i) => `<div class="sv"><div><b>${esc(x.bike)}</b><br><span>${x.skus.length} parts · ${x.disc ? x.disc + "% off" : "MSRP"} · saved ${esc(x.when)}</span></div><span class="sp"></span><button type="button" data-o="${i}">Open</button><button type="button" data-x="${i}" aria-label="Delete">✕</button></div>`).join("")
+    : `<span class="hint">Save an email to send it again later in one tap.</span>`;
+  $("savedList").querySelectorAll("[data-o]").forEach(b => b.onclick = () => openSaved(sv[+b.dataset.o]));
+  $("savedList").querySelectorAll("[data-x]").forEach(b => b.onclick = () => { sv.splice(+b.dataset.x, 1); store.set("ps_saved", JSON.stringify(sv)); renderSaved(); });
+}
+$("saveBtn").onclick = () => {
+  if (!S.bike || !S.board.length) return toast("Pick a bike and parts first");
+  const sv = getSaved();
+  sv.unshift({ vid:S.bike.vid, veh:[S.bike.vid, S.bike.year, S.bike.make, S.bike.model], bike:bikeName(), skus:S.board.map(it => it.s), disc:S.disc, brandOv:S.brandOv, endMode:S.endMode, endIso:S.endIso, tone:S.tone, msg:$("msg").value, subj:S.subjEdited ? $("subj").value : "", when:new Date().toLocaleDateString("en-US", { month:"short", day:"numeric" }) });
+  store.set("ps_saved", JSON.stringify(sv.slice(0, 30))); renderSaved(); toast("Saved");
+};
+async function openSaved(x){
+  await pickBike(x.veh, true);
+  S.board = (await Promise.all(x.skus.map(s => findSku(s)))).filter(Boolean);
+  S.disc = x.disc; S.brandOv = x.brandOv || {}; S.endMode = x.endMode || "none"; S.endIso = x.endIso || ""; S.tone = x.tone || "friendly";
+  $("msg").value = x.msg || TONES[0].m; S.subjEdited = !!x.subj; if (x.subj) $("subj").value = x.subj;
+  $("endDate").value = S.endIso; $("endDate").hidden = S.endMode !== "date";
+  renderChips(); render(); toast("Opened " + x.bike);
+  $("s2").scrollIntoView({ behavior:"smooth" });
+}
+
+init().catch(e => { $("stamp").textContent = "Couldn't load parts data. Check your connection and reload."; console.error(e); });
+</script>
+</body>
+</html>

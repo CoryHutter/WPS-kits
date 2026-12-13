@@ -30,6 +30,7 @@
   .out { margin-top:16px; border-left:6px solid var(--sig); padding:8px 0 8px 12px; font-size:13px; word-break:break-all; color:var(--mute); }
   #msg { font-size:13px; font-weight:700; min-height:18px; margin-top:10px; }
   .search { margin-bottom:6px; }
+  .addr2 { display:grid; grid-template-columns:1fr 70px 100px; gap:10px; }
   .tool-pick { display:flex; align-items:center; gap:0; margin:6px 0 14px; font-size:13px; }
   .tool-pick span { color:var(--mute); margin-right:10px; font-weight:600; }
   .tool-pick button { background:#fff; border:2px solid var(--ink); font:inherit; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:8px 12px; cursor:pointer; color:var(--ink); }
@@ -54,7 +55,12 @@
     <h2 id="formTitle">Add a dealer</h2>
     <label class="f" for="d">Dealer name</label><input type="text" id="d" placeholder="Rich's Yamaha">
     <label class="f" for="p">Phone</label><input type="text" id="p" inputmode="tel" placeholder="(630) 555-0100">
-    <label class="f" for="a">Address</label><input type="text" id="a" placeholder="123 Main St, Naperville, IL">
+    <label class="f" for="st">Street address</label><input type="text" id="st" placeholder="123 Main St" autocomplete="off">
+    <div class="addr2">
+      <div><label class="f" for="ci">City</label><input type="text" id="ci" placeholder="Naperville" autocomplete="off"></div>
+      <div><label class="f" for="sa">State</label><input type="text" id="sa" placeholder="IL" maxlength="2" autocomplete="off" style="text-transform:uppercase"></div>
+      <div><label class="f" for="zp">Zip</label><input type="text" id="zp" placeholder="60540" inputmode="numeric" maxlength="10" autocomplete="off"></div>
+    </div>
     <label class="f" for="e">Dealer email (quote requests go here)</label><input type="text" id="e" inputmode="email" autocomplete="off" placeholder="parts@dealer.com">
     <div class="out" id="link">Fill in the dealer's name to make the link.</div>
     <div class="row">
@@ -88,7 +94,9 @@ let dealers = [], editing = -1;
 try { dealers = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
-const read = () => ({ d:$("d").value.trim(), p:$("p").value.trim(), a:$("a").value.trim(), e:$("e").value.trim() });
+const ADDR = ["st","ci","sa","zp"];
+function joinAddr(x){ const cityLine = [x.ci, [x.sa, x.zp].filter(Boolean).join(" ")].filter(Boolean).join(" "); return [x.st, cityLine].filter(Boolean).join(", "); }
+const read = () => { const x = { d:$("d").value.trim(), p:$("p").value.trim(), e:$("e").value.trim(), st:$("st").value.trim(), ci:$("ci").value.trim(), sa:$("sa").value.trim().toUpperCase(), zp:$("zp").value.trim() }; x.a = joinAddr(x); return x; };
 function linkFor(x){ const q = new URLSearchParams(); for (const k of ["d","p","a","e"]) if (x[k]) q.set(k, x[k]); return BASE_FOR() + "?" + q.toString(); }
 function flash(t){ $("msg").textContent = t; clearTimeout(flash.t); flash.t = setTimeout(()=>$("msg").textContent="", 2500); }
 async function copy(text, done){
@@ -97,7 +105,13 @@ async function copy(text, done){
   flash(done);
 }
 function update(){ const x = read(); $("link").textContent = x.d ? linkFor(x) : "Fill in the dealer's name to make the link."; }
-function fill(x){ for (const k of ["d","p","a","e"]) $(k).value = x[k] || ""; update(); }
+function fill(x){
+  for (const k of ["d","p","e"]) $(k).value = x[k] || "";
+  // older entries saved one address line: put it all in Street so nothing is lost
+  const parts = x.st !== undefined ? x : { st:x.a || "", ci:"", sa:"", zp:"" };
+  for (const k of ADDR) $(k).value = parts[k] || "";
+  update();
+}
 function draw(){
   const q = $("q").value.trim().toLowerCase();
   const rows = dealers.map((x,i)=>({x,i})).filter(({x}) => !q || Object.values(x).join(" ").toLowerCase().includes(q));
@@ -118,7 +132,7 @@ $("list").onclick = ev => {
 };
 function confirmRemove(b, x){ if (b.dataset.sure) return true; b.dataset.sure = "1"; b.textContent = "Sure?"; setTimeout(()=>{ delete b.dataset.sure; b.textContent = "Remove"; }, 3000); return false; }
 function reset(){ editing = -1; fill({}); $("formTitle").textContent = "Add a dealer"; $("save").textContent = "Save dealer"; }
-for (const k of ["d","p","a","e"]) $(k).oninput = update;
+for (const k of ["d","p","e"].concat(ADDR)) $(k).oninput = update;
 $("q").oninput = draw;
 $("save").onclick = () => {
   const x = read(); if (!x.d) return flash("Add the dealer name first");

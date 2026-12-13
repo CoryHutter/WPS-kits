@@ -143,6 +143,21 @@ $("copy").onclick = () => { const x = read(); if (!x.d) return flash("Add the de
 $("test").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); window.open(linkFor(x), "_blank"); };
 $("clear").onclick = reset;
 $("export").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(dealers.map(x => x.d + "\n" + linkFor(x)).join("\n\n"), "All " + dealers.length + " links copied"); };
+// Opening links.html#add=<list> adds many dealers at once (a list prepared for Cory).
+(() => {
+  const m = location.hash.match(/^#add=(.+)$/); if (!m) return;
+  let list = []; try { list = JSON.parse(decodeURIComponent(m[1])); } catch(e) { return; }
+  let added = 0, updated = 0;
+  for (const raw of list) {
+    const x = { d:raw.d || "", p:raw.p || "", e:raw.e || "", st:raw.st || "", ci:raw.ci || "", sa:raw.sa || "", zp:raw.zp || "" }; x.a = joinAddr(x);
+    if (!x.d) continue;
+    const i = dealers.findIndex(o => o.d.toLowerCase() === x.d.toLowerCase());
+    if (i >= 0) { if (!x.e && dealers[i].e) x.e = dealers[i].e; dealers[i] = x; updated++; } else { dealers.push(x); added++; }
+  }
+  dealers.sort((a,b)=>a.d.localeCompare(b.d)); persist(); draw();
+  history.replaceState(null, "", location.pathname);
+  setTimeout(() => flash(`Added ${added} dealer${added === 1 ? "" : "s"}` + (updated ? `, updated ${updated}` : "")), 50);
+})();
 // Opening links.html?d=...&p=...&a=...&e=... adds that dealer to this device's list (once).
 (() => {
   const q = new URLSearchParams(location.search), x = { d:(q.get("d")||"").trim(), p:(q.get("p")||"").trim(), a:(q.get("a")||"").trim(), e:(q.get("e")||"").trim() };

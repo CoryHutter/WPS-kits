@@ -317,15 +317,10 @@
 
     <!-- 3. Offer -->
     <article class="step locked" id="s3">
-      <div class="step-h"><span class="step-n">3</span><h2>Set the offer</h2><p id="s3note"></p></div>
-      <div class="sub-h">Discount for every brand</div>
-      <div class="chips" id="discs" role="group" aria-label="Discount"></div>
-      <div class="sub-h">Offer ends</div>
+      <div class="step-h"><span class="step-n">3</span><h2>When does the offer end?</h2><p id="s3note"></p></div>
       <div class="chips" id="ends" role="group" aria-label="Offer ends"></div>
       <input type="date" class="in" id="endDate" style="max-width:220px;margin-top:10px;" hidden>
-      <div class="sub-h">Discount by brand</div>
-      <div class="brand-ov" id="brandOv"></div>
-      <p class="hint">MAP brands like Yoshimura show MSRP only, with "Ask for your price."</p>
+      <p class="hint">Shows in the email and on the Reserve page. After the date, the Reserve page goes back to MSRP. Set each brand's discount in step 2.</p>
     </article>
 
     <!-- 4. Message -->
@@ -428,7 +423,7 @@ function itemTitle(it){
 let VEH = [], META = {}, UNI = { groups:[], items:[] };
 const makeCache = {};
 const S = {
-  bike:null, fit:[], board:[], brands:[], open:new Set(), goal:"best", count:6, disc:10, brandOv:{}, endMode:"none", endIso:"",
+  bike:null, fit:[], board:[], brands:[], open:new Set(), goal:"best", count:6, disc:0, brandOv:{}, endMode:"none", endIso:"",
   tone:"friendly", subjEdited:false, msgEdited:false, tab:"email", cat:"all"
 };
 const dealer = () => ({ d:$("dName").value.trim(), p:cleanPhone($("dPhone").value), a:$("dAddr").value.trim(), e:$("dEmail").value.trim() });
@@ -449,7 +444,7 @@ const inGoal = (it, k) => { const g = GOALS.find(x => x.k === k); if (!g || !g.r
 
 /* ============ pricing ============ */
 const mapList = () => ($("dMap").value || "Yoshimura").split(",").map(norm).filter(Boolean);
-function brandSetting(b){ const k = norm(b); if (S.brandOv[k] !== undefined) return S.brandOv[k]; return (mapList().includes(k) || mapList().includes(norm(brandName(b)))) ? "map" : "def"; }
+function brandSetting(b){ const k = norm(b); if (S.brandOv[k] !== undefined) return S.brandOv[k]; return (mapList().includes(k) || mapList().includes(norm(brandName(b)))) ? "map" : "0"; }
 function brandPct(b){ const s = brandSetting(b); if (s === "map") return { map:true, d:0 }; if (s === "def") return { map:false, d:S.disc }; const n = parseFloat(s); return { map:false, d: isFinite(n) && n > 0 && n < 100 ? n : 0 }; }
 function priceOf(it){ const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null; const p = brandPct(it.b); const d = p.map ? 0 : p.d; return { msrp:lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc:d, map:p.map }; }
 function usedDiscs(){ const ds = new Set(); for (const it of S.board) { const p = brandPct(it.b); if (!p.map && p.d && priceOf(it)) ds.add(p.d); } return [...ds]; }
@@ -459,6 +454,7 @@ function offerTxt(){ const ud = usedDiscs(); if (!ud.length) return ""; const d 
 function endIsoFor(mode){
   const now = new Date(), pad = n => String(n).padStart(2, "0"), fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   if (mode === "weekend") { const d = new Date(now); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return fmt(d); }
+  if (mode === "1w") { const d = new Date(now); d.setDate(d.getDate() + 7); return fmt(d); }
   if (mode === "2w") { const d = new Date(now); d.setDate(d.getDate() + 14); return fmt(d); }
   if (mode === "month") return fmt(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   if (mode === "date") return S.endIso;
@@ -611,9 +607,9 @@ function toggleBrand(b){
   else { S.open.add(b); autoBrand(b); }
   render();
 }
-const PRICE_OPTS = () => [["def", S.disc ? `Default (${S.disc}% off)` : "Default (no discount)"], ["map", "MAP – MSRP only"], ["0", "No discount"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
+const PRICE_OPTS = () => [["0", "No discount"], ["map", "MAP – MSRP only"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
 function priceSelect(b){
-  const v = brandSetting(b), dflt = (mapList().includes(norm(b)) || mapList().includes(norm(brandName(b)))) ? "map" : "def";
+  const v = brandSetting(b), dflt = (mapList().includes(norm(b)) || mapList().includes(norm(brandName(b)))) ? "map" : "0";
   return `<select data-bp="${esc(b)}" class="${v !== dflt ? "ovr" : ""}" aria-label="Price for ${esc(brandName(b))}">${PRICE_OPTS().map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
 }
 function renderBrands(){
@@ -754,20 +750,13 @@ function renderChips(){
   chipGroup($("goals"), GOALS, S.goal, k => { S.goal = k; renderChips(); if (S.bike) { autoPick(); render(); } });
   document.querySelectorAll(".count .chip").forEach(b => { b.setAttribute("aria-pressed", String(+b.dataset.n === S.count)); b.onclick = () => { S.count = +b.dataset.n; renderChips(); if (S.bike) { autoPick(); render(); } }; });
   chipGroup($("cats"), CATS, S.cat, k => { S.cat = k; renderChips(); renderResults(); });
-  chipGroup($("discs"), [0, 5, 10, 15, 20, 25].map(n => ({ k:String(n), t: n ? n + "% off" : "No discount" })), String(S.disc), k => { S.disc = +k; renderChips(); render(); });
   const e = endPreview();
-  chipGroup($("ends"), [{ k:"none", t:"No end date" }, { k:"weekend", t:"This weekend", s:e.weekend }, { k:"2w", t:"Two weeks", s:e["2w"] }, { k:"month", t:"End of month", s:e.month }, { k:"date", t:"Pick a date" }], S.endMode, k => { S.endMode = k; $("endDate").hidden = k !== "date"; if (k === "date") $("endDate").focus(); renderChips(); render(); });
+  chipGroup($("ends"), [{ k:"none", t:"No end date" }, { k:"weekend", t:"This weekend", s:e.weekend }, { k:"1w", t:"One week", s:e["1w"] }, { k:"2w", t:"Two weeks", s:e["2w"] }, { k:"month", t:"End of month", s:e.month }, { k:"date", t:"Pick a date" }], S.endMode, k => { S.endMode = k; $("endDate").hidden = k !== "date"; if (k === "date") $("endDate").focus(); renderChips(); render(); });
   chipGroup($("tones"), TONES, S.tone, k => { S.tone = k; $("msg").value = TONES.find(t => t.k === k).m; S.msgEdited = false; renderChips(); render(); });
 }
-function endPreview(){ return { weekend:shortDate(endIsoFor("weekend")), "2w":shortDate(endIsoFor("2w")), month:shortDate(endIsoFor("month")) }; }
+function endPreview(){ return { weekend:shortDate(endIsoFor("weekend")), "1w":shortDate(endIsoFor("1w")), "2w":shortDate(endIsoFor("2w")), month:shortDate(endIsoFor("month")) }; }
 $("endDate").oninput = () => { S.endIso = $("endDate").value; render(); };
 
-function renderBrandOv(){
-  const bs = [...new Set(S.board.map(it => it.b))];
-  const opts = PRICE_OPTS();
-  $("brandOv").innerHTML = bs.map(b => `<span>${esc(brandName(b))}</span><select data-b="${esc(b)}">${opts.map(([v, t]) => `<option value="${v}"${v === brandSetting(b) ? " selected" : ""}>${t}</option>`).join("")}</select>`).join("") || `<span class="hint">Add parts first.</span>`;
-  $("brandOv").querySelectorAll("select").forEach(s => s.onchange = () => { S.brandOv[norm(s.dataset.b)] = s.value; render(); });
-}
 
 /* ============ email HTML (same look dealers approved in the classic builder) ============ */
 function quoteParams(forText){
@@ -835,11 +824,11 @@ function render(keepDrawer){
   for (const id of ["s2", "s3", "s4", "s5"]) $(id).classList.toggle("locked", !has);
   $("s1").classList.toggle("done", has); $("s2").classList.toggle("done", parts);
   $("s2note").textContent = has ? `${S.board.length} picked` : "";
-  renderBrands(); renderBoard(); renderBrandOv();
+  renderBrands(); renderBoard();
   $("boardH").textContent = S.board.length ? `In the email (${S.board.length})` : "In the email";
   if ($("drawer").classList.contains("on")) renderResults();
   const dt = offerTxt(), end = endInfo();
-  $("s3note").textContent = dt ? `Save ${dt}${end ? ", ends " + end.short : ""}` : "MSRP only";
+  $("s3note").textContent = !dt ? "Set a brand discount in step 2 to use an end date" : end ? "Ends " + end.long : "No end date";
   if (!S.subjEdited) $("subj").value = autoSubject();
   // checklist
   const d = dealer(), ce = $("cEmail").value.trim(), cc = cleanPhone($("cCell").value).replace(/[^0-9]/g, "");

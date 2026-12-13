@@ -69,6 +69,27 @@
   .btn:disabled, .btn[aria-disabled="true"] { opacity:.4; cursor:not-allowed; }
   .btn.big { padding:17px 22px; font-size:18px; }
 
+  /* ---------- bike pickers ---------- */
+  .ymm { display:grid; grid-template-columns:120px 1fr 1.4fr; gap:12px; margin-top:14px; }
+  select.in { appearance:none; -webkit-appearance:none; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c2127' stroke-width='1.8'/%3E%3C/svg%3E") right 14px center/12px no-repeat; padding-right:38px; }
+  select.in:disabled { background-color:var(--soft); color:var(--steel); }
+  @media (max-width:560px){ .ymm { grid-template-columns:1fr 1fr; } .ymm > div:last-child { grid-column:1 / -1; } }
+  /* quick add */
+  .qa { position:relative; margin-top:16px; }
+  .qa .sugg { max-height:440px; }
+  .qa .sugg button { align-items:center; gap:12px; }
+  .qa .sugg img { width:52px; height:52px; object-fit:contain; flex:none; background:#fff; border-radius:6px; }
+  .qa .sugg .tx { display:flex; flex-direction:column; min-width:0; flex:1; }
+  .qa .sugg .tx b { font-weight:600; font-size:15px; line-height:1.25; color:var(--ink); }
+  .qa .sugg button { color:var(--ink); }
+  .qa .sugg .tx small { color:var(--steel); font-size:13px; margin-top:2px; }
+  .qa .sugg .pz { font-weight:700; font-size:15px; text-align:right; flex:none; }
+  .qa .sugg .pz em { display:block; font-style:normal; font-size:12px; font-weight:600; color:var(--go); }
+  .qa .sugg .pz em.lo { color:var(--warn); }
+  .qa .sugg .ad { flex:none; width:30px; height:30px; border-radius:50%; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .qa .sugg .ad.on { background:var(--signal); color:var(--signal-ink); }
+  .qa .sugg .msg { padding:12px; color:var(--steel); font-size:15px; }
+  .browse-link { background:none; border:0; color:var(--ink); font-weight:600; text-decoration:underline; padding:0; font-size:15px; }
   /* ---------- bike search ---------- */
   .bike-box { position:relative; }
   .sugg { position:absolute; left:0; right:0; top:calc(100% + 6px); background:#fff; border:1px solid var(--line); border-radius:var(--r-md); box-shadow:0 14px 34px rgba(28,33,39,.16); z-index:20; max-height:360px; overflow:auto; padding:6px; }
@@ -221,13 +242,11 @@
     <!-- 1. Customer & bike -->
     <article class="step" id="s1">
       <div class="step-h"><span class="step-n">1</span><h2>Who's it for?</h2><p>Name is optional</p></div>
-      <div class="row">
-        <div><label class="l" for="cName">Customer first name</label><input class="in" id="cName" autocomplete="off" placeholder="Misty"></div>
-        <div class="bike-box">
-          <label class="l" for="bikeQ">Their bike</label>
-          <input class="in" id="bikeQ" autocomplete="off" placeholder="Type year and model: 2025 yz250f" role="combobox" aria-expanded="false" aria-controls="sugg">
-          <div class="sugg" id="sugg" role="listbox" hidden></div>
-        </div>
+      <div><label class="l" for="cName">Customer first name</label><input class="in" id="cName" autocomplete="off" placeholder="Misty" style="max-width:360px;"></div>
+      <div class="ymm" id="ymm">
+        <div><label class="l" for="selYear">Year</label><select class="in" id="selYear"></select></div>
+        <div><label class="l" for="selMake">Make</label><select class="in" id="selMake" disabled></select></div>
+        <div><label class="l" for="selModel">Model</label><select class="in" id="selModel" disabled></select></div>
       </div>
       <div class="recent" id="recent"></div>
       <div class="plate" id="plate" aria-live="polite">
@@ -246,6 +265,12 @@
         <button class="btn primary" id="autoBtn" type="button">Pick parts for me</button>
         <span class="sp"></span>
         <div class="count" role="group" aria-label="How many parts"><span>How many</span><button class="chip" data-n="4" type="button">4</button><button class="chip" data-n="6" type="button">6</button><button class="chip" data-n="8" type="button">8</button></div>
+      </div>
+      <div class="qa">
+        <label class="l" for="addQ">Add a part: type a WPS #, manufacturer # or description</label>
+        <input class="in" id="addQ" type="search" autocomplete="off" placeholder="e.g. brake pads, fly helmet, 960-2514" role="combobox" aria-expanded="false" aria-controls="addSugg">
+        <div class="sugg" id="addSugg" role="listbox" hidden></div>
+        <p class="hint">Parts that fit this bike come first. <button class="browse-link" type="button" id="browseBtn">Browse everything that fits</button></p>
       </div>
       <div id="boardWrap"></div>
       <div class="drawer" id="drawer">
@@ -447,11 +472,11 @@ async function init(){
     for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
   } catch(e){}
   $("stamp").textContent = "Parts and stock from WPS, updated " + META.updated;
-  loadDealer(); renderRecent(); renderChips(); renderSaved();
+  fillYears(); loadDealer(); renderRecent(); renderChips(); renderSaved();
   $("msg").value = TONES[0].m;
   render();
   if (!dealer().d) setTimeout(() => $("dlg").showModal(), 400);
-  else $("bikeQ").focus({ preventScroll:true });
+  else $("selYear").focus({ preventScroll:true });
 }
 
 function loadDealer(){
@@ -467,52 +492,33 @@ function loadDealer(){
 }
 function dealerLabel(){ const d = dealer(); $("dealerLbl").textContent = d.d || "Set up your store"; $("dealerBtn").classList.toggle("missing", !d.d || !isEmail(d.e)); }
 
-/* ============ bike search ============ */
-let suggIdx = -1, suggList = [];
-function searchBikes(q){
-  const toks = q.toLowerCase().split(/\s+/).filter(Boolean); if (!toks.length) return [];
-  const year = toks.find(t => /^(19|20)\d{2}$/.test(t)), rest = toks.filter(t => t !== year).map(norm).filter(Boolean);
-  const out = [];
-  for (const x of VEH) {
-    if (year && String(x[1]) !== year) continue;
-    const mk = norm(x[2]), md = norm(x[3]), all = mk + md;
-    let score = 0, ok = true;
-    for (const t of rest) {
-      if (md === t) score += 50; else if (md.startsWith(t)) score += 30; else if (md.includes(t)) score += 15;
-      else if (mk.startsWith(t)) score += 10; else if (all.includes(t)) score += 5; else { ok = false; break; }
-    }
-    if (!ok || (!rest.length && !year)) continue;
-    out.push([score + (x[1] - 1990) / 100, x]);
-  }
-  out.sort((a, b) => b[0] - a[0]);
-  return out.slice(0, 9).map(o => o[1]);
+/* ============ bike dropdowns ============ */
+function fillYears(){
+  const years = [...new Set(VEH.map(x => x[1]))].sort((a, b) => b - a);
+  $("selYear").innerHTML = '<option value="">Year</option>' + years.map(y => `<option>${y}</option>`).join("");
 }
-function showSugg(){
-  const q = $("bikeQ").value.trim(), box = $("sugg");
-  suggList = q.length >= 2 ? searchBikes(q) : []; suggIdx = suggList.length ? 0 : -1;
-  if (!suggList.length) { box.hidden = true; $("bikeQ").setAttribute("aria-expanded", "false"); if (q.length >= 3) { box.innerHTML = `<div style="padding:12px;color:var(--steel)">No bike matches "${esc(q)}". Try the model, like yz250f or mt-09.</div>`; box.hidden = false; } return; }
-  box.innerHTML = suggList.map((x, i) => `<button type="button" role="option" data-i="${i}" class="${i === 0 ? "hl" : ""}"><b>${x[1]} ${esc(x[2])} ${esc(x[3])}</b></button>`).join("");
-  box.hidden = false; $("bikeQ").setAttribute("aria-expanded", "true");
-  box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); pickBike(suggList[+b.dataset.i]); });
+function fillMakes(y, keep){
+  const makes = [...new Set(VEH.filter(x => x[1] === y).map(x => x[2]))].sort();
+  $("selMake").innerHTML = '<option value="">Make</option>' + makes.map(m => `<option>${esc(m)}</option>`).join("");
+  $("selMake").disabled = !y; if (keep) $("selMake").value = keep;
 }
-$("bikeQ").oninput = showSugg;
-$("bikeQ").onfocus = showSugg;
-$("bikeQ").onblur = () => setTimeout(() => $("sugg").hidden = true, 120);
-$("bikeQ").onkeydown = e => {
-  if ($("sugg").hidden || !suggList.length) return;
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); suggIdx = (suggIdx + (e.key === "ArrowDown" ? 1 : suggList.length - 1)) % suggList.length; [...$("sugg").children].forEach((b, i) => b.classList.toggle("hl", i === suggIdx)); }
-  if (e.key === "Enter") { e.preventDefault(); if (suggIdx >= 0) pickBike(suggList[suggIdx]); }
-  if (e.key === "Escape") $("sugg").hidden = true;
-};
+function fillModels(y, mk, keep){
+  const models = VEH.filter(x => x[1] === y && x[2] === mk).sort((a, b) => a[3].localeCompare(b[3]));
+  $("selModel").innerHTML = '<option value="">Model</option>' + models.map(x => `<option value="${x[0]}">${esc(x[3])}</option>`).join("");
+  $("selModel").disabled = !mk; if (keep) $("selModel").value = String(keep);
+}
+$("selYear").onchange = () => { const y = +$("selYear").value; fillMakes(y); fillModels(0, ""); $("selMake").focus(); };
+$("selMake").onchange = () => { fillModels(+$("selYear").value, $("selMake").value); $("selModel").focus(); };
+$("selModel").onchange = () => { const v = VEH.find(x => x[0] === +$("selModel").value); if (v) pickBike(v); };
 
 async function pickBike(x, keepBoard){
-  $("sugg").hidden = true; $("bikeQ").value = "";
+  $("selYear").value = String(x[1]); fillMakes(x[1], x[2]); fillModels(x[1], x[2], x[0]);
   S.bike = { vid:x[0], year:x[1], make:x[2], model:x[3] };
   const recents = JSON.parse(store.get("ps_recentBikes") || "[]").filter(r => r[0] !== x[0]); recents.unshift(x); store.set("ps_recentBikes", JSON.stringify(recents.slice(0, 6)));
   renderRecent();
   $("plY").textContent = x[1]; $("plM").textContent = `${x[2]} ${x[3]}`; $("plMeta").textContent = "Loading parts that fit…";
   $("plate").style.setProperty("--plate", COLORS[x[2]] || "var(--signal)");
-  $("plate").classList.add("on"); $("bikeQ").closest(".row").hidden = false;
+  $("plate").classList.add("on");
   const file = META.makeFiles[x[2]];
   if (!makeCache[x[2]]) makeCache[x[2]] = file ? await fetch("data/m/" + file).then(r => r.json()).catch(() => []) : [];
   const fitted = makeCache[x[2]].filter(it => it.v.includes(x[0]));
@@ -524,7 +530,8 @@ async function pickBike(x, keepBoard){
   if (!keepBoard) { S.board = []; autoPick(); }
   render();
 }
-$("plChange").onclick = () => { $("plate").classList.remove("on"); $("bikeQ").focus(); };
+$("browseBtn").onclick = () => openDrawer();
+$("plChange").onclick = () => { $("selYear").focus(); };
 function renderRecent(){
   const r = JSON.parse(store.get("ps_recentBikes") || "[]");
   $("recent").innerHTML = r.length ? `<div class="chips">${r.map((x, i) => `<button class="chip" type="button" data-r="${i}">${x[1]} ${esc(x[3])}</button>`).join("")}</div>` : "";
@@ -573,7 +580,7 @@ function renderBoard(){
     <button class="add-tile" type="button" id="openDrawer"><b>+</b>Add a part</button></div>`;
   w.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.board.splice(+b.dataset.rm, 1); render(); });
   w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; [S.board[i - 1], S.board[i]] = [S.board[i], S.board[i - 1]]; render(); });
-  $("openDrawer").onclick = openDrawer;
+  $("openDrawer").onclick = () => { $("addQ").focus(); $("addQ").scrollIntoView({ behavior:"smooth", block:"center" }); };
 }
 function openDrawer(){ $("drawer").classList.add("on"); renderResults(); $("findQ").focus(); $("drawer").scrollIntoView({ behavior:"smooth", block:"start" }); }
 
@@ -609,6 +616,52 @@ async function renderResults(){
     render(true);
   });
 }
+/* quick add: dropdown list while typing */
+let qaSeq = 0, qaList = [], qaIdx = -1;
+async function quickSearch(){
+  const seq = ++qaSeq, q = $("addQ").value.trim(), box = $("addSugg");
+  if (q.length < 2) { box.hidden = true; $("addQ").setAttribute("aria-expanded", "false"); return; }
+  const ql = q.toLowerCase(), words = ql.split(/\s+/).filter(w => w.length > 1 || /\d/.test(w)), k = skuKey(q);
+  const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + skuKey(it.s) + " " + (it.m || "") + " " + skuKey(it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
+  const exact = it => skuKey(it.s) === k || (it.m && skuKey(it.m) === k);
+  let list = S.fit.filter(it => exact(it) || words.every(w => hay(it).includes(w))).sort((a, b) => exact(b) - exact(a) || score(b) - score(a)).slice(0, 8);
+  box.innerHTML = list.length ? "" : `<div class="msg">Searching…</div>`; box.hidden = false;
+  if (q.length >= 3) {
+    const all = await loadSearch(); if (seq !== qaSeq) return;
+    const have = new Set(list.map(it => it.s)), fitSet = new Set(S.fit.map(it => it.s));
+    const more = all.filter(it => !have.has(it.s) && !fitSet.has(it.s) && (exact(it) || words.every(w => it.h.includes(w))))
+      .sort((a, b) => exact(b) - exact(a) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q).slice(0, Math.max(4, 10 - list.length));
+    const full = (await Promise.all(more.map(e => findSku(e.s)))).filter(Boolean); if (seq !== qaSeq) return;
+    list = list.concat(full).sort((a, b) => exact(b) - exact(a));
+  }
+  qaList = list; qaIdx = list.length ? 0 : -1;
+  const inB = new Set(S.board.map(it => it.s));
+  box.innerHTML = list.length ? list.map((it, i) => { const pr = priceOf(it), q2 = it.q || 0; return `<button type="button" role="option" data-i="${i}" class="${i === 0 ? "hl" : ""}">
+      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : `<span style="width:52px"></span>`}
+      <span class="tx"><b>${esc(itemTitle(it))}</b><small>${esc(brandName(it.b))} · WPS ${esc(it.s)}${it.m ? " · Mfr " + esc(it.m) : ""}${fits(it) ? " · Fits" : ""}</small></span>
+      <span class="pz">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}<em class="${q2 >= MIN_STOCK ? "" : "lo"}">${q2 >= MIN_STOCK ? q2 + " in stock" : q2 ? "only " + q2 : "out of stock"}</em></span>
+      <span class="ad${inB.has(it.s) ? " on" : ""}" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span></button>`; }).join("")
+    : `<div class="msg">Nothing matches "${esc(q)}". Try fewer words, a WPS # or a manufacturer #.</div>`;
+  $("addQ").setAttribute("aria-expanded", "true");
+  box.querySelectorAll("[data-i]").forEach(b => b.onmousedown = e => { e.preventDefault(); qaAdd(qaList[+b.dataset.i]); });
+}
+function qaAdd(it){
+  if (!it) return;
+  if (S.board.some(x => x.s === it.s)) { toast("Already in the email"); return; }
+  S.board.push(it); toast("Added " + itemTitle(it).slice(0, 50) + (fits(it) || uniGroup(it.b) ? "" : " (shows as Recommended)"));
+  $("addQ").value = ""; $("addSugg").hidden = true; render();
+}
+let qaT; $("addQ").oninput = () => { clearTimeout(qaT); qaT = setTimeout(quickSearch, 200); };
+$("addQ").onfocus = () => { loadSearch(); if ($("addQ").value.trim().length >= 2) quickSearch(); };
+$("addQ").onblur = () => setTimeout(() => $("addSugg").hidden = true, 150);
+$("addQ").onkeydown = e => {
+  const box = $("addSugg");
+  if (e.key === "Escape") { box.hidden = true; return; }
+  if (box.hidden || !qaList.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); qaIdx = (qaIdx + (e.key === "ArrowDown" ? 1 : qaList.length - 1)) % qaList.length; box.querySelectorAll("[data-i]").forEach((b, i) => b.classList.toggle("hl", i === qaIdx)); }
+  if (e.key === "Enter") { e.preventDefault(); qaAdd(qaList[qaIdx]); }
+};
+
 let findT; $("findQ").oninput = () => { clearTimeout(findT); findT = setTimeout(renderResults, 220); };
 
 /* ============ chips ============ */
@@ -763,7 +816,7 @@ $("cEmail").oninput = $("cCell").oninput = () => render();
 $("subj").oninput = () => { S.subjEdited = $("subj").value.trim() !== ""; };
 $("msg").oninput = () => { S.msgEdited = true; render(); };
 $("dealerBtn").onclick = () => $("dlg").showModal();
-$("dlgForm").onsubmit = () => { for (const id of ["dName", "dPhone", "dAddr", "dEmail"]) store.set("ps_" + id, $(id).value.trim()); store.set("ps_dMap", $("dMap").value.trim()); dealerLabel(); render(); toast("Store saved"); setTimeout(() => { if (!S.bike) $("bikeQ").focus(); }, 50); };
+$("dlgForm").onsubmit = () => { for (const id of ["dName", "dPhone", "dAddr", "dEmail"]) store.set("ps_" + id, $(id).value.trim()); store.set("ps_dMap", $("dMap").value.trim()); dealerLabel(); render(); toast("Store saved"); setTimeout(() => { if (!S.bike) $("selYear").focus(); }, 50); };
 
 /* ============ send ============ */
 async function copyHtml(){

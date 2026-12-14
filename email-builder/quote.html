@@ -162,10 +162,12 @@ async function load(){
     <input type="hidden" name="_subject" id="subj">
     <input type="hidden" name="_cc" value="${CC}">
     <input type="hidden" name="_template" value="box">
+    <input type="hidden" name="_captcha" value="false">
     <input type="hidden" name="_next" id="next">
     <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
     <div class="paynote"><b>No payment now.</b> ${esc(P.dealer) || "We"} will call you to confirm stock, give you a total with tax, and take payment.</div>
     <p class="note err" id="err" hidden>Check at least one part.</p>
+    <div class="note err" id="sendErr" hidden></div>
     <button class="btn" id="go" type="submit">${P.prices ? "Reserve these parts" : "Send quote request"}</button>
     <p class="note">Your card is never entered here. Payment is taken over the phone when ${esc(P.dealer) || "the dealer"} calls you.</p>
   </form>`;
@@ -224,6 +226,27 @@ async function load(){
       }));
     } catch (_) {}
     $("go").disabled = true; $("go").textContent = "Sending…";
+    // Send in the background so a slow or blocked connection can't leave the button spinning forever.
+    if (!window.fetch || !window.AbortController) return;  // very old browsers: normal form post
+    e.preventDefault(); $("sendErr").hidden = true;
+    const fd = new FormData($("f")), body = {};
+    fd.forEach((v, k) => { if (k !== "_next" && k !== "_honey") body[k] = v; });
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
+    const fail = why => {
+      clearTimeout(timer); $("go").disabled = false; $("go").textContent = "Try again";
+      const call = P.phone ? ` Please call ${telA(P.phone)} and we'll reserve them for you.` : " Please call the store and we'll reserve them for you.";
+      $("sendErr").innerHTML = esc(why) + call; $("sendErr").hidden = false;
+      $("sendErr").scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(P.email), {
+      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(body), signal: ac.signal
+    }).then(r => r.json().catch(() => ({}))).then(j => {
+      clearTimeout(timer);
+      if (String(j.success) === "true") { location.href = $("next").value; return; }
+      const m = String(j.message || "");
+      fail(/activat/i.test(m) ? "This store's request form isn't switched on yet." : "Your request didn't go through.");
+    }).catch(err => fail(err && err.name === "AbortError" ? "This is taking too long. Your connection may be blocking the request." : "Your request didn't go through."));
   };
 }
 function priceHTML(it){

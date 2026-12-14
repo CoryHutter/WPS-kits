@@ -254,6 +254,9 @@
     .res { grid-template-columns:repeat(2, minmax(0,1fr)); }
     .goal-row .count { width:100%; }
   }
+  .pc .bp { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:13px; color:var(--steel); font-weight:600; }
+  .pc .bp select { flex:1; min-width:0; font:inherit; font-size:14px; color:var(--ink); padding:6px 8px; border:1.5px solid var(--line); border-radius:8px; background:#fff; }
+  .pc .bp select.ovr { border-color:var(--signal); background:#fff8e1; }
 </style>
 </head>
 <body>
@@ -668,8 +671,10 @@ function renderBoard(){
     <div class="ctl">${i ? `<button type="button" data-up="${i}" aria-label="Move earlier">↑</button>` : ""}<button type="button" data-rm="${i}" aria-label="Remove">✕</button></div>
     <div class="bd"><span class="br">${esc(brandName(it.b))}</span><span class="nm">${esc(itemTitle(it))}</span>
     <span class="pr">${pr ? (pr.map ? money(pr.msrp) + `<s style="text-decoration:none">MAP</s>` : pr.disc ? money(pr.price) + `<s>${money(pr.msrp)}</s>` : money(pr.msrp)) : ""}</span>
+    <label class="bp"><span>Price</span>${priceSelect(it.b)}</label>
     ${(it.q || 0) < MIN_STOCK ? `<span class="low">${it.q ? "Only " + it.q + " left at WPS" : "Out of stock at WPS"}</span>` : ""}</div></div>`; }).join("")}
     <button class="add-tile" type="button" id="openDrawer"><b>+</b>Add a part</button></div>`;
+  w.querySelectorAll("select[data-bp]").forEach(sel => sel.onchange = () => { S.brandOv[norm(sel.dataset.bp)] = sel.value; render(); });
   w.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { S.board.splice(+b.dataset.rm, 1); render(); });
   w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; [S.board[i - 1], S.board[i]] = [S.board[i], S.board[i - 1]]; render(); });
   $("openDrawer").onclick = () => { $("addQ").focus(); $("addQ").scrollIntoView({ behavior:"smooth", block:"center" }); };

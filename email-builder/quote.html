@@ -231,7 +231,7 @@ async function load(){
     e.preventDefault(); $("sendErr").hidden = true;
     const fd = new FormData($("f")), body = {};
     fd.forEach((v, k) => { if (k !== "_next" && k !== "_honey") body[k] = v; });
-    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 20000);
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 12000);
     const fail = why => {
       clearTimeout(timer); $("go").disabled = false; $("go").textContent = "Try again";
       const call = P.phone ? ` Please call ${telA(P.phone)} and we'll reserve them for you.` : " Please call the store and we'll reserve them for you.";
@@ -246,7 +246,12 @@ async function load(){
       if (String(j.success) === "true") { location.href = $("next").value; return; }
       const m = String(j.message || "");
       fail(/activat/i.test(m) ? "This store's request form isn't switched on yet." : "Your request didn't go through.");
-    }).catch(err => fail(err && err.name === "AbortError" ? "This is taking too long. Your connection may be blocking the request." : "Your request didn't go through."));
+    }).catch(() => {
+      // The quick background send was slow or blocked. Fall back to a regular form send,
+      // which goes through FormSubmit's own page and comes back to the thank-you screen.
+      clearTimeout(timer); $("go").textContent = "Still sending…";
+      HTMLFormElement.prototype.submit.call($("f"));
+    });
   };
 }
 function priceHTML(it){

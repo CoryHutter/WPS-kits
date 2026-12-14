@@ -70,6 +70,8 @@
   .btn.big { padding:17px 22px; font-size:18px; }
 
   /* ---------- bike pickers ---------- */
+  .vtypes { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .vtypes .chip { font-size:15px; padding:8px 14px; }
   .ymm { display:grid; grid-template-columns:120px 1fr 1.4fr; gap:12px; margin-top:14px; }
   select.in { appearance:none; -webkit-appearance:none; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c2127' stroke-width='1.8'/%3E%3C/svg%3E") right 14px center/12px no-repeat; padding-right:38px; }
   select.in:disabled { background-color:var(--soft); color:var(--steel); }
@@ -269,6 +271,7 @@
     <article class="step" id="s1">
       <div class="step-h"><span class="step-n">1</span><h2>Who's it for?</h2><p>Name is optional</p></div>
       <div><label class="l" for="cName">Customer first name</label><input class="in" id="cName" autocomplete="off" placeholder="Misty" style="max-width:360px;"></div>
+      <div class="vtypes" id="vtypes" role="group" aria-label="Vehicle type" hidden></div>
       <div class="ymm" id="ymm">
         <div><label class="l" for="selYear">Year</label><select class="in" id="selYear"></select></div>
         <div><label class="l" for="selMake">Make</label><select class="in" id="selMake" disabled></select></div>
@@ -498,7 +501,9 @@ async function init(){
     for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
   } catch(e){}
   $("stamp").textContent = "Parts and stock from WPS, updated " + META.updated;
-  fillYears(); loadDealer(); renderChips(); renderSaved();
+  try { VT = localStorage.getItem("ps_vtype") || ""; } catch(e){}
+  if (VT && !VEH.some(vOK)) VT = "";
+  fillTypes(); fillYears(); loadDealer(); renderChips(); renderSaved();
   $("msg").value = TONES[0].m;
   render();
   if (!dealer().d) setTimeout(() => $("dlg").showModal(), 400);
@@ -519,17 +524,33 @@ function loadDealer(){
 function dealerLabel(){ const d = dealer(); $("dealerLbl").textContent = d.d || "Set up your store"; $("dealerBtn").classList.toggle("missing", !d.d || !isEmail(d.e)); }
 
 /* ============ bike dropdowns ============ */
+const VTYPES = [["D","Dirt"],["S","Street"],["U","UTV"],["A","ATV"],["W","Snowmobile"],["C","Scooter"]];
+let VT = "";
+const vOK = x => !VT || (x[4] || "").includes(VT);
+function fillTypes(){
+  const have = new Set(VEH.flatMap(x => [...(x[4] || "")]));
+  const list = VTYPES.filter(t => have.has(t[0]));
+  $("vtypes").hidden = list.length < 2;
+  $("vtypes").innerHTML = [["","All"], ...list].map(t => `<button type="button" class="chip" data-vt="${t[0]}" aria-pressed="${t[0] === VT}">${t[1]}</button>`).join("");
+  $("vtypes").querySelectorAll("button").forEach(b => b.onclick = () => {
+    VT = b.dataset.vt; try { localStorage.setItem("ps_vtype", VT); } catch(e){}
+    const y = +$("selYear").value, mk = $("selMake").value;
+    fillTypes(); fillYears();
+    if (y && VEH.some(x => vOK(x) && x[1] === y)) { $("selYear").value = String(y); fillMakes(y, mk); fillModels(y, $("selMake").value); }
+    else { fillMakes(0); fillModels(0, ""); }
+  });
+}
 function fillYears(){
-  const years = [...new Set(VEH.map(x => x[1]))].sort((a, b) => b - a);
+  const years = [...new Set(VEH.filter(vOK).map(x => x[1]))].sort((a, b) => b - a);
   $("selYear").innerHTML = '<option value="">Year</option>' + years.map(y => `<option>${y}</option>`).join("");
 }
 function fillMakes(y, keep){
-  const makes = [...new Set(VEH.filter(x => x[1] === y).map(x => x[2]))].sort();
+  const makes = [...new Set(VEH.filter(x => vOK(x) && x[1] === y).map(x => x[2]))].sort();
   $("selMake").innerHTML = '<option value="">Make</option>' + makes.map(m => `<option>${esc(m)}</option>`).join("");
-  $("selMake").disabled = !y; if (keep) $("selMake").value = keep;
+  $("selMake").disabled = !y; if (keep && makes.includes(keep)) $("selMake").value = keep;
 }
 function fillModels(y, mk, keep){
-  const models = VEH.filter(x => x[1] === y && x[2] === mk).sort((a, b) => a[3].localeCompare(b[3]));
+  const models = VEH.filter(x => vOK(x) && x[1] === y && x[2] === mk).sort((a, b) => a[3].localeCompare(b[3]));
   $("selModel").innerHTML = '<option value="">Model</option>' + models.map(x => `<option value="${x[0]}">${esc(x[3])}</option>`).join("");
   $("selModel").disabled = !mk; if (keep) $("selModel").value = String(keep);
 }
@@ -538,6 +559,7 @@ $("selMake").onchange = () => { fillModels(+$("selYear").value, $("selMake").val
 $("selModel").onchange = () => { const v = VEH.find(x => x[0] === +$("selModel").value); if (v) pickBike(v); };
 
 async function pickBike(x, keepBoard){
+  if (!vOK(x)) { VT = ""; fillTypes(); fillYears(); }
   $("selYear").value = String(x[1]); fillMakes(x[1], x[2]); fillModels(x[1], x[2], x[0]);
   S.bike = { vid:x[0], year:x[1], make:x[2], model:x[3] };
   $("plY").textContent = x[1]; $("plM").textContent = `${x[2]} ${x[3]}`; $("plMeta").textContent = "Loading parts that fit…";

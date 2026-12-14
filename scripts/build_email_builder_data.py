@@ -61,10 +61,8 @@ TYPE_WORDS = [("W", ("snow",)), ("C", ("scooter", "moped")), ("U", ("utv", "side
 
 def vehicle_type(names):
     low = [n.lower() for n in names]
-    for code, words in TYPE_WORDS:
-        if any(w in n for n in low for w in words):
-            return code
-    return ""
+    # A model can be in more than one (a dual sport is Dirt and Street), so keep every match.
+    return "".join(code for code, words in TYPE_WORDS if any(w in n for n in low for w in words))
 
 
 def img_url(im):

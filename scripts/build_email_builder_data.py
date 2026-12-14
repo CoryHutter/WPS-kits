@@ -52,6 +52,21 @@ def rel(obj, name):
     return d
 
 
+# Sorts a vehicle model into Dirt (D), Street (S), UTV (U), ATV (A), Snowmobile (W) or Scooter (C)
+# from the WPS category names on the model. Blank when WPS has no category.
+TYPE_WORDS = [("W", ("snow",)), ("C", ("scooter", "moped")), ("U", ("utv", "side x side", "side-by-side", "side by side", "sxs", "sxs")),
+              ("A", ("atv",)), ("D", ("offroad", "off-road", "off road", "dirt", "motocross", "mx", "enduro")),
+              ("S", ("street", "v-twin", "vtwin", "cruiser", "touring", "sport bike", "sportbike", "metric"))]
+
+
+def vehicle_type(names):
+    low = [n.lower() for n in names]
+    for code, words in TYPE_WORDS:
+        if any(w in n for n in low for w in words):
+            return code
+    return ""
+
+
 def img_url(im):
     if not im:
         return ""
@@ -218,7 +233,16 @@ def main():
 
     print("Loading makes, models, years and vehicles…", flush=True)
     makes = {m["id"]: m["name"] for m in get_all("/vehiclemakes")}
-    models = {m["id"]: m for m in get_all("/vehiclemodels")}
+    try:
+        models = {m["id"]: m for m in get_all("/vehiclemodels", {"include": "taxonomyterms"})}
+    except Exception as e:
+        print(f"  ! could not load model types ({e}); loading models without them", flush=True)
+        models = {m["id"]: m for m in get_all("/vehiclemodels")}
+    mtype, raw = {}, {}
+    for mid, mo in models.items():
+        names = sorted({(t.get("name") or "").strip() for t in (rel(mo, "taxonomyterms") or []) if isinstance(t, dict)} - {""})
+        raw[" | ".join(names) or "(none)"] = raw.get(" | ".join(names) or "(none)", 0) + 1
+        mtype[mid] = vehicle_type(names)
     years = {y["id"]: y["name"] for y in get_all("/vehicleyears")}
     vehicles = {}
     for v in get_all("/vehicles"):
@@ -226,8 +250,10 @@ def main():
         yr = years.get(v.get("vehicleyear_id"))
         mk = makes.get(mo.get("vehiclemake_id")) if mo else None
         if mo and yr and mk:
-            vehicles[v["id"]] = (int(yr), mk.strip(), mo["name"].strip())
+            vehicles[v["id"]] = (int(yr), mk.strip(), mo["name"].strip(), mtype.get(mo["id"], ""))
     print(f"  {len(vehicles)} vehicles", flush=True)
+    (DATA / "vehicle-types-raw.json").write_text(json.dumps(dict(sorted(raw.items(), key=lambda x: -x[1])), indent=0))
+    print("  model types:", dict(sorted(raw.items(), key=lambda x: -x[1])[:25]), flush=True)
 
     brand_ids = {b["name"].strip().upper(): b["id"] for b in get_all("/brands")}
     items, kfi_rows = [], None

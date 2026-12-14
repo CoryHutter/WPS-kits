@@ -1,0 +1,113 @@
+/**
+ * Pitboard – Reservation Sender
+ *
+ * Sends each Reserve-page request straight to the dealer's email (with a copy to Cory),
+ * logs it in this Google Sheet, and flags repeat requests. No activation step per dealer.
+ *
+ * Setup (once):
+ *   1. Make a new Google Sheet. Extensions > Apps Script. Delete what's there, paste this whole file, Save.
+ *   2. Pick "setup" in the function list at the top, press Run, and allow access when Google asks.
+ *   3. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone. Deploy.
+ *   4. Copy the Web app URL (ends in /exec) and send it to Claude.
+ */
+const COPY_TO = "chutter@wps-inc.com";     // gets a copy of every request
+const MAX_PER_DEALER_PER_DAY = 25;          // stops abuse; normal stores never get close
+const DUP_DAYS = 14;                        // same phone + same part within this many days = repeat
+
+const HEADERS = ["Date", "Dealer", "Dealer email", "Customer", "Phone", "Customer email", "Bike",
+                 "Parts", "Part count", "Estimated total", "Offer ends", "Sent from", "Repeat?"];
+
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (p._honey) return out({ success: true });   // bots fill the hidden box
+  if (!p.Email && p._replyto) p.Email = p._replyto;
+  const to = String(p.DealerEmail || "").trim();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i.test(to)) return out({ success: false, message: "Store email is missing or not valid." });
+  if (!p.Name || !p.Phone || !p["Part-1"]) return out({ success: false, message: "Name, phone and at least one part are needed." });
+
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const sh = sheet_("Requests", HEADERS);
+    const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues() : [];
+    const now = new Date(), dayAgo = now - 864e5, dupFrom = now - DUP_DAYS * 864e5;
+    if (rows.filter(r => String(r[2]).toLowerCase() === to.toLowerCase() && new Date(r[0]) > dayAgo).length >= MAX_PER_DEALER_PER_DAY)
+      return out({ success: false, message: "Too many requests today." });
+
+    // Parts sent as Part-1, Part-1-price, Part-1-discount, Part-1-WPS#, ...
+    const parts = [];
+    for (let n = 1; p["Part-" + n]; n++) parts.push({ name: p["Part-" + n], price: p["Part-" + n + "-price"] || "", disc: p["Part-" + n + "-discount"] || "", sku: p["Part-" + n + "-WPS#"] || "" });
+
+    // Repeat check: same phone number asked for any of the same parts recently
+    const digits = s => String(s).replace(/\D/g, "").slice(-10);
+    const ph = digits(p.Phone), skus = parts.map(x => x.sku).filter(Boolean);
+    const dup = rows.find(r => new Date(r[0]) > dupFrom && digits(r[4]) === ph && skus.some(s => String(r[7]).indexOf(s) !== -1));
+    const dupNote = dup ? "Yes – same phone asked for this part on " + Utilities.formatDate(new Date(dup[0]), Session.getScriptTimeZone(), "MMM d") + " (" + dup[1] + ")" : "";
+
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const tel = String(p.Phone).replace(/[^0-9+]/g, "");
+    const line = (k, v) => v ? `<tr><td style="padding:8px 12px;color:#6b7280;font-size:15px;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:8px 12px;font-size:16px;color:#111">${v}</td></tr>` : "";
+    const partHtml = parts.map((x, i) => `<tr><td colspan="2" style="padding:14px 12px 4px;border-top:1px solid #e5e7eb;font-size:17px;font-weight:bold;color:#111">${i + 1}. ${esc(x.name)}</td></tr>` +
+      line("Price", esc(x.price)) + line("Discount", esc(x.disc)) + line("WPS #", esc(x.sku))).join("");
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">
+      ${dup ? `<div style="background:#fff4d6;border:1px solid #f2b705;padding:12px 14px;font-size:15px;margin-bottom:14px"><b>Heads up:</b> ${esc(dupNote)}. This may be the same customer asking again.</div>` : ""}
+      <h2 style="margin:0 0 6px;font-size:22px">${esc(p._subject || "Parts reservation")}</h2>
+      <p style="margin:0 0 14px;color:#374151;font-size:15px">Call the customer to confirm stock, give a total with tax, and take payment.</p>
+      <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb">
+        ${line("Customer", esc(p.Name))}
+        ${line("Phone", `<a href="tel:${esc(tel)}" style="color:#111;font-weight:bold">${esc(p.Phone)}</a>`)}
+        ${line("Email", p.Email ? `<a href="mailto:${esc(p.Email)}">${esc(p.Email)}</a>` : "")}
+        ${line("Bike", esc(p.Bike || ""))}
+        ${line("Notes", esc(p.Notes || "").replace(/\n/g, "<br>"))}
+        ${partHtml}
+        ${line("Estimated total", `<b>${esc(p["Estimated-total"] || "")}</b>`)}
+        ${line("Offer ends", esc(p["Offer-ends"] || ""))}
+      </table>
+      <p style="color:#9ca3af;font-size:12px;margin-top:14px">Sent from the ${esc(p.Dealer || "store")} parts email${p["Came-from"] ? " (" + esc(p["Came-from"]) + ")" : ""}.</p></div>`;
+
+    const opts = { to: to, subject: (dup ? "[Repeat] " : "") + (p._subject || "Parts reservation"), htmlBody: html, name: (p.Dealer || "Parts") + " – Reservations" };
+    if (COPY_TO && COPY_TO.toLowerCase() !== to.toLowerCase()) opts.cc = COPY_TO;
+    if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(p.Email || "")) opts.replyTo = p.Email;
+    MailApp.sendEmail(opts);
+
+    const total = parseFloat(String(p["Estimated-total"] || "").replace(/[^0-9.]/g, "")) || 0;
+    sh.appendRow([now, p.Dealer || "", to, p.Name, p.Phone, p.Email || "", p.Bike || "",
+                  parts.map(x => x.sku + " " + x.name).join("\n"), parts.length, total, p["Offer-ends"] || "", p["Came-from"] || "", dupNote]);
+    sh.getRange(sh.getLastRow(), 10).setNumberFormat("$#,##0.00");
+    if (dup) sh.getRange(sh.getLastRow(), 1, 1, HEADERS.length).setBackground("#fff4d6");
+    report_();
+    return out({ success: true });
+  } catch (err) {
+    return out({ success: false, message: String(err) });
+  } finally { lock.releaseLock(); }
+}
+
+function doGet() { return ContentService.createTextOutput("Reservation sender is running."); }
+
+function sheet_(name, headers) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(headers); sh.getRange(1, 1, 1, headers.length).setFontWeight("bold"); sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function report_() {
+  const ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName("Report")) return;
+  const r = ss.insertSheet("Report");
+  r.getRange("A1").setValue("By dealer").setFontWeight("bold").setFontSize(14);
+  r.getRange("A2").setFormula('=QUERY(Requests!A:J,"select B, count(A), sum(I), sum(J) where B is not null group by B order by sum(J) desc label count(A) \'Requests\', sum(I) \'Parts\', sum(J) \'Est. dollars\'",1)');
+  r.getRange("G1").setValue("By month").setFontWeight("bold").setFontSize(14);
+  r.getRange("G2").setFormula('=QUERY({ARRAYFORMULA(IF(Requests!A2:A="",,TEXT(Requests!A2:A,"yyyy-mm"))),Requests!B2:B,Requests!J2:J},"select Col1, Col2, count(Col2), sum(Col3) where Col2 is not null group by Col1, Col2 order by Col1 desc, sum(Col3) desc label Col1 \'Month\', Col2 \'Dealer\', count(Col2) \'Requests\', sum(Col3) \'Est. dollars\'",0)');
+  r.getRange("D:D").setNumberFormat("$#,##0.00"); r.getRange("J:J").setNumberFormat("$#,##0.00");
+  r.autoResizeColumns(1, 10);
+}
+
+/** Run once from the editor: makes the tabs and asks Google for permission to send email. */
+function setup() {
+  sheet_("Requests", HEADERS); report_();
+  MailApp.getRemainingDailyQuota();
+}

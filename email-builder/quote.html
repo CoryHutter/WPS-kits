@@ -102,6 +102,8 @@ const VERB = P.prices ? "reserve" : "quote";
 const CC = "chutter@wps-inc.com";   // copy of every request, for tracking
 // Private Google Sheet request log (results report). Paste the Apps Script web app URL here; empty = off.
 const LOG_URL = "";
+// Google Apps Script that emails the dealer directly (no FormSubmit activation). Empty = use FormSubmit.
+const SEND_URL = "";
 // Offer end date (x=YYYY-MM-DD): show it, and after it passes go back to MSRP pricing.
 P.end = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("x") || "") ? Q.get("x") : "";
 P.endTxt = P.end ? new Date(P.end + "T12:00:00").toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }) : "";
@@ -218,7 +220,7 @@ async function load(){
     });
     if ($("total")) { const maps = picked.filter(b => b.closest(".item").dataset.m).length; add("Estimated-total", $("total").textContent + " before tax" + (maps ? " (includes " + maps + " MAP item" + (maps>1?"s":"") + " at full MSRP)" : "")); }
     $("subj").value = (P.prices ? "Parts reservation: " : "Quote request: ") + (P.bike || "parts") + " – " + $("nm").value.trim() + " (" + picked.length + " part" + (picked.length>1?"s":"") + ")";
-    if (LOG_URL) try {
+    if (LOG_URL && !SEND_URL) try {
       navigator.sendBeacon(LOG_URL, new URLSearchParams({
         Dealer: P.dealer, DealerEmail: P.email, Name: $("nm").value.trim(), Phone: $("ph").value.trim(), Email: ($("em").value || "").trim(),
         Bike: P.bike, Parts: picked.map(b => b.value + " " + b.dataset.name).join("\n"), Count: String(picked.length),
@@ -238,7 +240,7 @@ async function load(){
       $("sendErr").innerHTML = esc(why) + call; $("sendErr").hidden = false;
       $("sendErr").scrollIntoView({ behavior: "smooth", block: "center" });
     };
-    fetch("https://formsubmit.co/ajax/" + encodeURIComponent(P.email), {
+    const viaFS = () => fetch("https://formsubmit.co/ajax/" + encodeURIComponent(P.email), {
       method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify(body), signal: ac.signal
     }).then(r => r.json().catch(() => ({}))).then(j => {
@@ -252,6 +254,13 @@ async function load(){
       clearTimeout(timer); $("go").textContent = "Still sending…";
       HTMLFormElement.prototype.submit.call($("f"));
     });
+    if (!SEND_URL) return viaFS();
+    // Our own Google script sends the email straight to the store. If it fails, use FormSubmit instead.
+    fetch(SEND_URL, { method: "POST", body: new URLSearchParams(Object.assign({}, body, { Dealer: P.dealer, DealerEmail: P.email, Email: body._replyto || "" })), signal: ac.signal })
+      .then(r => r.json()).then(j => {
+        if (j && j.success) { clearTimeout(timer); location.href = $("next").value; return; }
+        viaFS();
+      }).catch(() => viaFS());
   };
 }
 function priceHTML(it){

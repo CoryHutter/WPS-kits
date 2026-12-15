@@ -81,7 +81,8 @@
     </div>
     <input type="text" class="search" id="q" placeholder="Search dealers">
     <div id="list"></div>
-    <div class="row"><button class="btn sec" id="export">Copy all links</button></div>
+    <div class="row"><button class="btn sec" id="export">Copy all links</button><button class="btn sec" id="backup">Copy backup link</button></div>
+    <p class="hint" style="margin-top:8px;color:#6b7280;font-size:14px">Your dealer list is saved only in this browser on this device. Tap <b>Copy backup link</b> and paste it into Notes. Opening that link on any phone, iPad or computer brings the whole list back.</p>
   </section>
 </main>
 <script>
@@ -142,6 +143,8 @@ $("save").onclick = () => {
 $("copy").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); copy(linkFor(x), "Link copied"); };
 $("test").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); window.open(linkFor(x), "_blank"); };
 $("clear").onclick = reset;
+$("backup").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(location.origin + location.pathname + "#add=" + encodeURIComponent(JSON.stringify(dealers)), "Backup link copied – paste it in Notes"); };
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
 $("export").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(dealers.map(x => x.d + "\n" + linkFor(x)).join("\n\n"), "All " + dealers.length + " links copied"); };
 // Opening links.html#add=<list> adds many dealers at once (a list prepared for Cory).
 (() => {

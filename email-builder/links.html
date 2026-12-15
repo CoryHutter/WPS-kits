@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Dealer Links">
 <title>Dealer Links – Customer Email Builder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
@@ -93,7 +94,14 @@ const $ = id => document.getElementById(id);
 const KEY = "dl_dealers";
 let dealers = [], editing = -1;
 try { dealers = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e) {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} syncHash(); };
+// Keep the whole list in the page address (#list=...), so "Add to Home Screen" carries it along.
+// iPhone Home Screen icons get their own empty storage; the icon fills it from #list= the first time it opens.
+function syncHash(){ try { history.replaceState(null, "", location.pathname + location.search + (dealers.length ? "#list=" + encodeURIComponent(JSON.stringify(dealers)) : "")); } catch(e) {} }
+(() => {
+  const m = location.hash.match(/^#list=(.+)$/); if (!m) return;
+  if (!dealers.length) { try { dealers = JSON.parse(decodeURIComponent(m[1])) || []; localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} }
+})();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const ADDR = ["st","ci","sa","zp"];
 function joinAddr(x){ const cityLine = [x.ci, [x.sa, x.zp].filter(Boolean).join(" ")].filter(Boolean).join(" "); return [x.st, cityLine].filter(Boolean).join(", "); }
@@ -158,7 +166,6 @@ $("export").onclick = () => { if (!dealers.length) return flash("No dealers save
     if (i >= 0) { if (!x.e && dealers[i].e) x.e = dealers[i].e; dealers[i] = x; updated++; } else { dealers.push(x); added++; }
   }
   dealers.sort((a,b)=>a.d.localeCompare(b.d)); persist(); draw();
-  history.replaceState(null, "", location.pathname);
   setTimeout(() => flash(`Added ${added} dealer${added === 1 ? "" : "s"}` + (updated ? `, updated ${updated}` : "")), 50);
 })();
 // Opening links.html?d=...&p=...&a=...&e=... adds that dealer to this device's list (once).
@@ -167,13 +174,13 @@ $("export").onclick = () => { if (!dealers.length) return flash("No dealers save
   if (!x.d) return;
   const i = dealers.findIndex(o => o.d.toLowerCase() === x.d.toLowerCase());
   if (i >= 0) dealers[i] = x; else dealers.push(x);
-  dealers.sort((a,b)=>a.d.localeCompare(b.d)); persist(); draw();
-  history.replaceState(null, "", location.pathname);
+  dealers.sort((a,b)=>a.d.localeCompare(b.d)); history.replaceState(null, "", location.pathname); persist(); draw();
   flash((i >= 0 ? "Updated " : "Added ") + x.d + " to your dealers");
 })();
 function toolUpd(){ document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === TOOL))); update(); draw(); }
 document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { TOOL = b.dataset.tool; try { localStorage.setItem("dl_tool", TOOL); } catch(e) {} toolUpd(); flash("Links now open " + (TOOL === "studio" ? "Pitboard" : "the classic builder")); });
 toolUpd();
+syncHash();
 </script>
 </body>
 </html>

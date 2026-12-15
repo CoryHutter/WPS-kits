@@ -1,0 +1,247 @@
+{
+ "about": "Factory (OE) front/rear tire sizes for popular street bikes, from Michelin's fitment lookup. Pitboard matches WPS tires to these by size.",
+ "updated": "2026-12-14",
+ "bikes": [
+  {
+   "make": "Yamaha",
+   "model": "YZF-R6",
+   "years": "2017-2020",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2018/yamaha/yzf-r6/599"
+  },
+  {
+   "make": "Yamaha",
+   "model": "YZF-R6",
+   "years": "2003-2004",
+   "front": "120/60ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2004/yamaha/yzf-r6/600"
+  },
+  {
+   "make": "Yamaha",
+   "model": "YZF-R1",
+   "years": "2015-2026",
+   "front": "120/70ZR17",
+   "rear": "190/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/yamaha/yzf-r1/998"
+  },
+  {
+   "make": "Yamaha",
+   "model": "YZF-R1M",
+   "years": "2015-2026",
+   "front": "120/70ZR17",
+   "rear": "200/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/yamaha/ysf-r1m/998"
+  },
+  {
+   "make": "Yamaha",
+   "model": "MT-09",
+   "years": "2021-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/yamaha/mt-09/890"
+  },
+  {
+   "make": "Yamaha",
+   "model": "MT-07",
+   "years": "2014-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2014/yamaha/mt-07-moto-cage-abs/689"
+  },
+  {
+   "make": "Yamaha",
+   "model": "XSR700",
+   "years": "2018-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/yamaha/xsr700/689"
+  },
+  {
+   "make": "Yamaha",
+   "model": "Tracer 7 GT",
+   "years": "2021-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/yamaha/tracer-7-gt/689"
+  },
+  {
+   "make": "Honda",
+   "model": "CB1000R",
+   "years": "2018-2026",
+   "front": "120/70ZR17",
+   "rear": "190/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/honda/cb1000r/998"
+  },
+  {
+   "make": "Honda",
+   "model": "Rebel 500",
+   "years": "2017-2026",
+   "front": "130/90-16",
+   "rear": "150/80-16",
+   "source": "Michelin fitment (michelinman.com) 2018/honda/rebel500/471"
+  },
+  {
+   "make": "Honda",
+   "model": "Rebel 1100",
+   "years": "2021-2026",
+   "front": "130/70B18",
+   "rear": "180/65B16",
+   "source": "Michelin fitment (michelinman.com) 2026/honda/cmx-1100-a-slash-a2-rebel/1084",
+   "note": "Michelin lists 180/65B18 rear; Honda spec is 180/65B16, needs a check"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja 650",
+   "years": "2012-2026",
+   "front": "120/70ZR17",
+   "rear": "160/60ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/ninja-650r/650"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja ZX-4R / ZX-4RR",
+   "years": "2023-2026",
+   "front": "120/70ZR17",
+   "rear": "160/60ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/ninja-zx4rr/399"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja 500 / Z500",
+   "years": "2024-2026",
+   "front": "110/70R17",
+   "rear": "150/60R17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/ninja-500/451"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Z900",
+   "years": "2018-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/z900/948"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Z900RS",
+   "years": "2018-2026",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/z900rs/948"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja 1000SX",
+   "years": "2020-2026",
+   "front": "120/70ZR17",
+   "rear": "190/50ZR17",
+   "source": "Michelin fitment (michelinman.com) 2021/kawasaki/ninja-1000-sx/1043"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja H2",
+   "years": "2015-2026",
+   "front": "120/70ZR17",
+   "rear": "200/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/kawasaki/ninja-h2/998"
+  },
+  {
+   "make": "Kawasaki",
+   "model": "Ninja ZX-10R",
+   "years": "2004-2005",
+   "front": "120/70ZR17",
+   "rear": "190/50ZR17",
+   "source": "Michelin fitment (michelinman.com) 2005/kawasaki/ninja-zx-10r/1000"
+  },
+  {
+   "make": "Suzuki",
+   "model": "GSX-R600",
+   "years": "2001-2025",
+   "front": "120/70ZR17",
+   "rear": "180/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2025/suzuki/gsx-r600/599"
+  },
+  {
+   "make": "Suzuki",
+   "model": "GSX-R1000",
+   "years": "2017-2026",
+   "front": "120/70ZR17",
+   "rear": "190/55ZR17",
+   "source": "Michelin fitment (michelinman.com) 2018/suzuki/gsx-r1000/1000"
+  },
+  {
+   "make": "Suzuki",
+   "model": "GSX-R1000",
+   "years": "2012",
+   "front": "120/70ZR17",
+   "rear": "190/50ZR17",
+   "source": "Michelin fitment (michelinman.com) 2012/suzuki/gsx-r1000/1000"
+  },
+  {
+   "make": "Suzuki",
+   "model": "Hayabusa",
+   "years": "1999-2007",
+   "front": "120/70ZR17",
+   "rear": "190/50ZR17",
+   "source": "Michelin fitment (michelinman.com) 2005/suzuki/gsx-r1300-hayabusa/1300"
+  },
+  {
+   "make": "Suzuki",
+   "model": "SV650",
+   "years": "2017-2026",
+   "front": "120/70ZR17",
+   "rear": "160/60ZR17",
+   "source": "Michelin fitment (michelinman.com) 2024/suzuki/sv-650-abs/645"
+  },
+  {
+   "make": "Suzuki",
+   "model": "V-Strom 650",
+   "years": "2020",
+   "front": "110/80R19",
+   "rear": "150/70R17",
+   "source": "Michelin fitment (michelinman.com) michelin.co.uk 2020 v-strom-650-abs"
+  },
+  {
+   "make": "Harley-Davidson",
+   "model": "Street Glide (FLHX)",
+   "years": "2021",
+   "front": "130/60B19",
+   "rear": "180/65B16",
+   "source": "Michelin fitment (michelinman.com) 2021/harley-davidson/flhx-street-glide/1584"
+  },
+  {
+   "make": "Harley-Davidson",
+   "model": "Street Glide / Road Glide (2024+)",
+   "years": "2024-2026",
+   "front": "130/60B19",
+   "rear": "180/55B18",
+   "source": "Michelin fitment (michelinman.com) 2026/harley-davidson/flhxl-street-glide-limited/1923"
+  },
+  {
+   "make": "Harley-Davidson",
+   "model": "Road Glide Custom (FLTRX)",
+   "years": "2011-2023",
+   "front": "130/70B18",
+   "rear": "180/65B16",
+   "source": "Michelin fitment (michelinman.com) 2023/harley-davidson/fltr-touring-road-glide-custom/1803"
+  },
+  {
+   "make": "Harley-Davidson",
+   "model": "Road Glide Limited / Glide Limited",
+   "years": "2020-2026",
+   "front": "130/70-18",
+   "rear": "180/55-18",
+   "source": "Michelin fitment (michelinman.com) 2025/harley-davidson/glide-limited/1868"
+  },
+  {
+   "make": "BMW",
+   "model": "G 310 R",
+   "years": "2017-2026",
+   "front": "110/70R17",
+   "rear": "150/60R17",
+   "source": "Michelin fitment (michelinman.com) 2026/bmw/g-310-r/313"
+  }
+ ]
+}

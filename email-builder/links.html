@@ -97,10 +97,11 @@ try { dealers = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} syncHash(); };
 // Keep the whole list in the page address (#list=...), so "Add to Home Screen" carries it along.
 // iPhone Home Screen icons get their own empty storage; the icon fills it from #list= the first time it opens.
-function syncHash(){ try { history.replaceState(null, "", location.pathname + location.search + (dealers.length ? "#list=" + encodeURIComponent(JSON.stringify(dealers)) : "")); } catch(e) {} }
+function syncHash(){ try { history.replaceState(null, "", location.pathname + (dealers.length ? "?list=" + encodeURIComponent(JSON.stringify(dealers)) : "")); } catch(e) {} }
 (() => {
-  const m = location.hash.match(/^#list=(.+)$/); if (!m) return;
-  if (!dealers.length) { try { dealers = JSON.parse(decodeURIComponent(m[1])) || []; localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {} }
+  const raw = new URLSearchParams(location.search).get("list") || ((location.hash.match(/^#list=(.+)$/) || [])[1] && decodeURIComponent(location.hash.slice(6)));
+  if (!raw || dealers.length) return;
+  try { dealers = JSON.parse(raw) || []; localStorage.setItem(KEY, JSON.stringify(dealers)); } catch(e) {}
 })();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const ADDR = ["st","ci","sa","zp"];
@@ -127,11 +128,18 @@ function draw(){
   $("count").textContent = dealers.length ? dealers.length + (dealers.length === 1 ? " dealer" : " dealers") : "";
   $("list").innerHTML = rows.length ? rows.map(({x,i}) => `<div class="d"><div><b>${esc(x.d)}</b><small>${esc([x.p, x.a].filter(Boolean).join(" · "))}${x.e ? "<br>" + esc(x.e) : ""}</small></div>
     <div class="acts"><button data-c="${i}">Copy link</button><button data-t="${i}">Text</button><button data-m="${i}">Email</button><button data-e="${i}">Edit</button><button data-x="${i}">Remove</button></div></div>`).join("")
-    : `<div class="empty">${dealers.length ? "No dealers match." : "No dealers saved yet. Add one on the left."}</div>`;
+    : (dealers.length ? `<div class="empty">No dealers match.</div>` : `<div class="empty">No dealers saved here yet. Add one, or paste a backup link to bring your list back:<div class="row" style="margin-top:10px"><input id="restoreIn" placeholder="Paste backup link" style="flex:1;min-width:0;padding:10px;border:1px solid #d1d5db;border-radius:8px;font:inherit"><button class="btn" id="restoreBtn" type="button">Restore</button></div></div>`);
 }
 function msgFor(x){ return `Here's your own ${TOOL === "studio" ? "Pitboard customer email studio" : "Customer Email Builder"}. Your store info is already filled in. Save this link or add it to your home screen:\n${linkFor(x)}`; }
 $("list").onclick = ev => {
   const b = ev.target.closest("button"); if (!b) return;
+  if (b.id === "restoreBtn") {
+    const t = ($("restoreIn").value || "").trim(); let list = null;
+    try { const u = new URL(t); const r = u.searchParams.get("list") || (u.hash.match(/^#(?:add|list)=(.+)$/) || [])[1]; list = JSON.parse(u.searchParams.get("list") ? r : decodeURIComponent(r)); } catch(e) {}
+    if (!Array.isArray(list) || !list.length) return flash("That isn't a backup link");
+    dealers = list.map(x => Object.assign({}, x, { a: x.a || joinAddr(x) })).sort((a,b)=>a.d.localeCompare(b.d)); persist(); draw();
+    return flash("Restored " + dealers.length + " dealers");
+  }
   const [k, v] = Object.entries(b.dataset)[0], x = dealers[+v];
   if (k === "c") copy(linkFor(x), "Link copied for " + x.d);
   if (k === "t") location.href = "sms:?&body=" + encodeURIComponent(msgFor(x));
@@ -151,7 +159,7 @@ $("save").onclick = () => {
 $("copy").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); copy(linkFor(x), "Link copied"); };
 $("test").onclick = () => { const x = read(); if (!x.d) return flash("Add the dealer name first"); window.open(linkFor(x), "_blank"); };
 $("clear").onclick = reset;
-$("backup").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(location.origin + location.pathname + "#add=" + encodeURIComponent(JSON.stringify(dealers)), "Backup link copied – paste it in Notes"); };
+$("backup").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(location.origin + location.pathname + "?list=" + encodeURIComponent(JSON.stringify(dealers)), "Backup link copied – paste it in Notes"); };
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
 $("export").onclick = () => { if (!dealers.length) return flash("No dealers saved yet"); copy(dealers.map(x => x.d + "\n" + linkFor(x)).join("\n\n"), "All " + dealers.length + " links copied"); };
 // Opening links.html#add=<list> adds many dealers at once (a list prepared for Cory).

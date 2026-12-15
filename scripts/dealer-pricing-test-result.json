@@ -1,0 +1,113 @@
+{
+ "items": [
+  {
+   "sku": "87-21001",
+   "item_price_fields": [
+    "list_price",
+    "mapp_price",
+    "standard_dealer_price"
+   ],
+   "dealer_pricing_fields": [
+    "actual_dealer_price",
+    "drop_ship_eligible",
+    "drop_ship_fee",
+    "id",
+    "list_price",
+    "sku",
+    "standard_dealer_price"
+   ],
+   "dealer_price_vs_standard_pct": {
+    "actual_dealer_price": -25.0,
+    "standard_dealer_price": 0.0,
+    "list_price": 32.6
+   },
+   "dealer_price_vs_list_pct": {
+    "actual_dealer_price": -43.4,
+    "standard_dealer_price": -24.6,
+    "list_price": 0.0
+   }
+  },
+  {
+   "sku": "87-21003",
+   "item_price_fields": [
+    "list_price",
+    "mapp_price",
+    "standard_dealer_price"
+   ],
+   "dealer_pricing_fields": [
+    "actual_dealer_price",
+    "drop_ship_eligible",
+    "drop_ship_fee",
+    "id",
+    "list_price",
+    "sku",
+    "standard_dealer_price"
+   ],
+   "dealer_price_vs_standard_pct": {
+    "actual_dealer_price": -25.0,
+    "standard_dealer_price": 0.0,
+    "list_price": 30.5
+   },
+   "dealer_price_vs_list_pct": {
+    "actual_dealer_price": -42.5,
+    "standard_dealer_price": -23.4,
+    "list_price": 0.0
+   }
+  },
+  {
+   "sku": "87-4364S",
+   "item_price_fields": [
+    "list_price",
+    "mapp_price",
+    "standard_dealer_price"
+   ],
+   "dealer_pricing_fields": [
+    "actual_dealer_price",
+    "drop_ship_eligible",
+    "drop_ship_fee",
+    "id",
+    "list_price",
+    "sku",
+    "standard_dealer_price"
+   ],
+   "dealer_price_vs_standard_pct": {
+    "actual_dealer_price": -30.0,
+    "standard_dealer_price": 0.0,
+    "list_price": 46.6
+   },
+   "dealer_price_vs_list_pct": {
+    "actual_dealer_price": -52.2,
+    "standard_dealer_price": -31.8,
+    "list_price": 0.0
+   }
+  },
+  {
+   "sku": "49-2285",
+   "item_price_fields": [
+    "list_price",
+    "mapp_price",
+    "standard_dealer_price"
+   ],
+   "dealer_pricing_fields": [
+    "actual_dealer_price",
+    "drop_ship_eligible",
+    "drop_ship_fee",
+    "id",
+    "list_price",
+    "sku",
+    "standard_dealer_price"
+   ],
+   "dealer_price_vs_standard_pct": {
+    "actual_dealer_price": -25.0,
+    "standard_dealer_price": 0.0,
+    "list_price": 66.9
+   },
+   "dealer_price_vs_list_pct": {
+    "actual_dealer_price": -55.1,
+    "standard_dealer_price": -40.1,
+    "list_price": 0.0
+   }
+  }
+ ],
+ "cors_allow_origin": "*"
+}

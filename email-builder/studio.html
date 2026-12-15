@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pitboard" id="appTitle">
 <title>Pitboard · Customer Email Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
@@ -648,7 +651,21 @@ function loadDealer(){
   }
   $("dMap").value = store.get("ps_dMap") ?? store.get("eb_mapBrands") ?? "Yoshimura";
   if (fromLink) $("classicLink").href = "./" + location.search;
-  dealerLabel();
+  dealerLabel(); homeLink();
+}
+// Keep the page address in step with the store shown, so "Add to Home Screen" always saves this store.
+function homeLink(){
+  const d = dealer(); if (!d.d) return;
+  const q = new URLSearchParams(location.search);
+  [["d", d.d], ["p", d.p], ["a", d.a], ["e", d.e]].forEach(([k, v]) => v ? q.set(k, v) : q.delete(k));
+  const url = location.pathname + "?" + q.toString().replace(/\+/g, "%20") + location.hash;
+  try { history.replaceState(null, "", url); } catch(e){}
+  $("appTitle").setAttribute("content", d.d.length > 14 ? d.d.split(" ")[0] + " Pitboard" : d.d);
+  const abs = location.origin + url, base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const man = { name: d.d + " – Pitboard", short_name: d.d.length > 12 ? "Pitboard" : d.d, start_url: abs, scope: base, display: "standalone", background_color: "#f2f3f0", theme_color: "#1c2127" };
+  let l = document.querySelector('link[rel="manifest"]');
+  if (!l) { l = document.createElement("link"); l.rel = "manifest"; document.head.appendChild(l); }
+  l.href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(man));
 }
 function dealerLabel(){ const d = dealer(); $("dealerLbl").textContent = d.d || "Set up your store"; $("dealerBtn").classList.toggle("missing", !d.d || !isEmail(d.e)); }
 
@@ -1102,7 +1119,7 @@ $("dlgForm").addEventListener("submit", () => {
   const k = $("dKey").value.trim();
   if (k !== apiKey()) { store.set("ps_dKey", k); for (const s in COST) delete COST[s]; saveCost(); costErr = ""; ensureCosts(gWanted()); }
 });
-$("dlgForm").onsubmit = () => { for (const id of ["dName", "dPhone", "dAddr", "dEmail"]) store.set("ps_" + id, $(id).value.trim()); store.set("ps_dMap", $("dMap").value.trim()); dealerLabel(); render(); toast("Store saved"); setTimeout(() => { if (!S.bike) $("selYear").focus(); }, 50); };
+$("dlgForm").onsubmit = () => { for (const id of ["dName", "dPhone", "dAddr", "dEmail"]) store.set("ps_" + id, $(id).value.trim()); store.set("ps_dMap", $("dMap").value.trim()); dealerLabel(); homeLink(); render(); toast("Store saved"); setTimeout(() => { if (!S.bike) $("selYear").focus(); }, 50); };
 
 /* ============ send ============ */
 async function copyHtml(){

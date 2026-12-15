@@ -1,0 +1,3 @@
+Tire models in the stock sizes that are not tagged with a type (they are left out of the Pitboard):
+BRIDGESTONE | BRIDGESTONE ORIGINAL EQUIPMENT TIRES  (8)
+MICHELIN | Power Shift Scooter  (1)

@@ -88,12 +88,17 @@ const P = {
   ref: Q.get("r") || "",
   prices: Q.get("pr") === "1", disc: Math.max(0, Math.min(90, parseFloat(Q.get("dc")) || 0)),
   map: (Q.get("map") || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean),
-  bd: Object.fromEntries((Q.get("bd") || "").split(",").map(x => { const i = x.lastIndexOf(":"); return i > 0 ? [String(x.slice(0, i)).toLowerCase().replace(/[^a-z0-9]/g, ""), Math.max(0, Math.min(90, parseFloat(x.slice(i + 1)) || 0))] : null; }).filter(Boolean))
+  bd: Object.fromEntries((Q.get("bd") || "").split(",").map(x => { const i = x.lastIndexOf(":"); return i > 0 ? [String(x.slice(0, i)).toLowerCase().replace(/[^a-z0-9]/g, ""), Math.max(0, Math.min(90, parseFloat(x.slice(i + 1)) || 0))] : null; }).filter(Boolean)),
+  // set prices for single parts (tires and batteries priced from the dealer's cost)
+  sp: Object.fromEntries((Q.get("sp") || "").split(",").map(x => { const i = x.lastIndexOf(":"); const v = parseFloat(x.slice(i + 1)); return i > 0 && v > 0 ? [x.slice(0, i).toUpperCase().replace(/[^A-Z0-9]/g, ""), v] : null; }).filter(Boolean)),
+  offer: (Q.get("o") || "").slice(0, 160)
 };
 const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 function priceOf(it){
   const lp = parseFloat(it.lp); if (!P.prices || !isFinite(lp) || lp <= 0) return null;
+  const sp = P.sp[String(it.s || "").toUpperCase().replace(/[^A-Z0-9]/g, "")];
+  if (sp && !P.expired) { const price = Math.min(lp, sp); return { msrp: lp, price, disc: price < lp ? Math.round((1 - price / lp) * 100) : 0, map: false }; }
   const map = P.map.some(m => norm(m) === norm(it.b));
   const d = map ? 0 : (P.bd[norm(it.b)] !== undefined ? P.bd[norm(it.b)] : P.disc);
   return { msrp: lp, price: d ? Math.round(lp * (100 - d)) / 100 : lp, disc: d, map };
@@ -108,12 +113,13 @@ const SEND_URL = "";
 P.end = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("x") || "") ? Q.get("x") : "";
 P.endTxt = P.end ? new Date(P.end + "T12:00:00").toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }) : "";
 P.expired = P.end && new Date().toLocaleDateString("en-CA") > P.end;
-P.hadDisc = P.disc || Object.values(P.bd).some(x => x > 0);
+P.hadDisc = P.disc || Object.values(P.bd).some(x => x > 0) || Object.keys(P.sp).length > 0;
 if (P.expired) { P.disc = 0; for (const k in P.bd) P.bd[k] = 0; }
 document.documentElement.style.setProperty("--acc", P.color);
 if (P.dealer) { $("dealer").textContent = P.dealer; document.title = "Request a quote · " + P.dealer; }
 if (P.bike) $("title").textContent = "Parts for your " + P.bike;
 if (P.prices) $("sub").textContent = (P.disc || Object.values(P.bd).some(x => x > 0)) ? "Your bike-purchase pricing is shown below. Check what you want and we'll have it ready." : "Check the parts you want and we'll have them ready.";
+if (P.offer && !P.expired) $("sub").insertAdjacentHTML("afterend", `<p class="endnote" style="font-weight:700">${esc(P.offer)}</p>`);
 if (P.prices && P.hadDisc && P.end) $("sub").insertAdjacentHTML("afterend", P.expired
   ? `<p class="endnote">This offer ended ${esc(P.endTxt)}. Prices below are MSRP. Call for current pricing.</p>`
   : `<p class="endnote">Offer ends ${esc(P.endTxt)}</p>`);

@@ -41,9 +41,12 @@ CLASS_TYPES = {"hyper": ["hyper", "sport", "track"], "sport": ["sport", "hyper",
                "offroad": ["offroad"], "scooter": ["scooter"]}
 
 SIZE_RX = re.compile(r"(\d{2,3})/(\d{2,3})\s*-?\s*(ZR|R|B|-)?\s*-?\s*(\d{2})\b")
+ALPHA_RX = re.compile(r"\b(M[A-Z])\s?(\d{2})\s?[A-Z]?-?(\d{2})\b")   # Harley-style alpha sizes, e.g. MT90B16, MU85B16
 def size_key(s):
     m = SIZE_RX.search(s.upper())
-    return f"{m.group(1)}/{m.group(2)}-{m.group(4)}" if m else None
+    if m: return f"{m.group(1)}/{m.group(2)}-{m.group(4)}"
+    a = ALPHA_RX.search(s.upper())
+    return f"{a.group(1)}{a.group(2)}-{a.group(3)}" if a else None
 
 # ---------- which WPS bikes each stock-size entry covers ----------
 # make, model regex (on WPS model name), first year, last year, bike class -- one per stock-tire-sizes.json entry, same order
@@ -151,19 +154,21 @@ def add_dunlop(rules, by_vid, vehicles):
         if cls == "track": cls = "hyper"
         if cls not in CLASS_TYPES: continue
         code, _, name = mo.partition(" - ")
-        by_make[_n(mk)].append({"y0": y0, "y1": y1, "code": _n(code), "name": _strip(_n(name or code)),
+        by_make[_n(mk)].append({"y0": y0, "y1": y1, "code": _n(code), "name": _strip(_n(name or code)), "full": _strip(_n(code + name)),
             "rule": {"f": fk, "r": rk, "fl": front, "rl": rear, "cls": cls, "name": f"{MAKE_NAME.get(mk, mk.title())} {(name or code).strip()}",
-                     "note": "", "src": "Dunlop tire finder", "dl": sorted({x for x in (rec, oem) if x})}})
+                     "note": "", "src": "Dunlop 2026 fitment guide", "dl": [rec] if rec else []}})
     idx_of = {}
     for vid, y, vmk, model, *_ in vehicles:
-        if vid in by_vid or y < 2017: continue
+        if vid in by_vid: continue
         cands = by_make.get(_n(vmk))
         if not cands: continue
         wm = _n(model); ws = _strip(wm)
         best, score, sizes = None, 0, set()
         for c in cands:
             if not (c["y0"] <= y <= c["y1"]): continue
-            if ws == c["name"] or wm == c["code"]: sc = 100
+            pre = ws[:-len(c["name"])] if c["name"] and ws.endswith(c["name"]) else None
+            if ws == c["name"] or wm == c["code"] or ws == c["full"]: sc = 100
+            elif pre and len(c["name"]) >= 4 and c["code"].startswith(pre): sc = 90   # "EX400 Ninja 400" = EX 400 H + Ninja 400
             elif len(c["name"]) >= 3 and ws.startswith(c["name"]) and TRIM_OK.match(ws[len(c["name"]):]): sc = 50 + len(c["name"])
             else: continue
             if sc > score: best, score, sizes = c, sc, {(c["rule"]["f"], c["rule"]["r"])}

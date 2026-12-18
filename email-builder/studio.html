@@ -517,14 +517,16 @@ const apiKey = () => (store.get("ps_dKey") || "").trim();
 const COST = (() => { try { const o = JSON.parse(store.get("ps_cost") || "{}"); const old = Date.now() - 7 * 864e5; for (const k in o) if (!o[k].t || o[k].t < old) delete o[k]; return o; } catch(e){ return {}; } })();
 const saveCost = () => store.set("ps_cost", JSON.stringify(COST));
 // group price setting: "0" MSRP, "map", "5".."40" % off, "cp10".."cp40" cost plus
-function gSetting(g){ const k = norm(g); if (S.brandOv[k] !== undefined) return S.brandOv[k]; const last = store.get("ps_gp_" + k); if (last && (!/^cp/.test(last) || apiKey())) return last; return apiKey() ? "cp20" : "0"; }
+// Tires default to each tire's MAP price (from the Dunlop, Michelin and Bridgestone MAP files); batteries to MSRP
+function gSetting(g){ const k = norm(g); if (S.brandOv[k] !== undefined) return S.brandOv[k]; const last = store.get("ps_gp2_" + k); if (last && (!/^cp/.test(last) || apiKey())) return last; return g === GT ? "mapp" : "0"; }
 function gPrice(it){
   const lp = parseFloat(it.lp); if (!isFinite(lp) || lp <= 0) return null;
   const s = gSetting(it.g), c = COST[it.s];
-  const mapp = c && c.m > 0 && c.m <= lp ? c.m : 0;
+  const mapp = it.mp > 0 && it.mp <= lp ? it.mp : c && c.m > 0 && c.m <= lp ? c.m : 0;
   const out = (price, extra) => { price = Math.min(lp, Math.round(price * 100) / 100); const disc = price < lp ? Math.round((1 - price / lp) * 100) : 0;
     return Object.assign({ msrp:lp, price, disc, map:false, mapp, below: !!(mapp && price < mapp - 0.004), cost: c && c.c > 0 ? c.c : 0 }, extra || {}); };
   if (s === "map") return { msrp:lp, price:lp, disc:0, map:true, mapp, below:false, cost: c && c.c > 0 ? c.c : 0 };
+  if (s === "mapp") return out(mapp || lp, { atMap: !!mapp });
   if (/^cp\d+$/.test(s)) { const n = +s.slice(2); if (!c || !(c.c > 0)) return out(lp, { cp:n, pending:true }); return out(c.c * (1 + n / 100), { cp:n }); }
   const n = parseFloat(s); return out(isFinite(n) && n > 0 && n < 100 ? lp * (100 - n) / 100 : lp);
 }
@@ -806,9 +808,9 @@ function toggleBrand(b){
   render();
 }
 const PRICE_OPTS = () => [["0", "No discount"], ["map", "MAP – MSRP only"]].concat([5,10,15,20,25,30,35,40].map(n => [String(n), n + "% off"]));
-const G_OPTS = () => (apiKey() ? [10,15,20,25,30,35,40].map(n => ["cp" + n, "Cost + " + n + "%"]) : [["cp-off", "Cost + % (add WPS key)"]]).concat(PRICE_OPTS());
+const G_OPTS = g => (g === GT ? [["mapp", "MAP price"]] : []).concat(apiKey() ? [10,15,20,25,30,35,40].map(n => ["cp" + n, "Cost + " + n + "%"]) : [["cp-off", "Cost + % (add WPS key)"]]).concat(PRICE_OPTS());
 function priceSelect(b){
-  if (isG(b)) { const v = gSetting(b); return `<select data-bp="${esc(b)}" class="${/^cp/.test(v) ? "ovr" : ""}" aria-label="Price for ${esc(brandName(b))}">${G_OPTS().map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}${k === "cp-off" ? " disabled" : ""}>${t}</option>`).join("")}</select>`; }
+  if (isG(b)) { const v = gSetting(b); return `<select data-bp="${esc(b)}" class="${/^cp/.test(v) ? "ovr" : ""}" aria-label="Price for ${esc(brandName(b))}">${G_OPTS(b).map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}${k === "cp-off" ? " disabled" : ""}>${t}</option>`).join("")}</select>`; }
   const v = brandSetting(b), dflt = (mapList().includes(norm(b)) || mapList().includes(norm(brandName(b)))) ? "map" : "0";
   return `<select data-bp="${esc(b)}" class="${v !== dflt ? "ovr" : ""}" aria-label="Price for ${esc(brandName(b))}">${PRICE_OPTS().map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
 }
@@ -887,7 +889,7 @@ function renderBrands(){
 }
 function setPrice(b, v){
   S.brandOv[norm(b)] = v;
-  if (isG(b)) { store.set("ps_gp_" + norm(b), v); if (/^cp/.test(v)) ensureCosts(gWanted()); }
+  if (isG(b)) { store.set("ps_gp2_" + norm(b), v); if (/^cp/.test(v)) ensureCosts(gWanted()); }
   render();
 }
 $("stockOnly").onchange = () => render();

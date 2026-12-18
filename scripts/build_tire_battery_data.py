@@ -87,6 +87,11 @@ WPS_MAKE = {"Harley-Davidson": "Harley Davidson"}
 def years(s):
     a, _, b = s.partition("-"); return int(a), int(b or a)
 
+# MAP (minimum advertised) prices from the Dunlop, Michelin and Bridgestone MAP files, by WPS part #
+_mf = ROOT / "scripts" / "tire-map-prices.json"
+TIRE_MAP = json.loads(_mf.read_text())["map"] if _mf.exists() else {}
+extra_mp = {}
+
 def build_tires(rows, vehicles):
     stock = json.loads((DATA / "stock-tire-sizes.json").read_text())["bikes"]
     rules, by_vid = [], {}
@@ -120,8 +125,10 @@ def build_tires(rows, vehicles):
         if not t:
             review[f'{r["b"]} | {r.get("p") or n}'] += 1; continue
         pos = "F" if " FRONT" in n or re.search(r"\bF\b", n) else "R" if " REAR" in n or re.search(r"\bR\b", n) else "FR"
+        mp = TIRE_MAP.get(r["s"])
+        if mp: extra_mp[r["s"]] = mp
         tires.append({"s": r["s"], "b": r["b"], "n": r["n"], "p": r.get("p", ""), "lp": r.get("lp"), "q": r.get("q", 0),
-                      "st": r.get("st", ""), "img": r.get("img", ""), "z": k, "pos": pos, "t": t})
+                      "st": r.get("st", ""), "img": r.get("img", ""), "z": k, "pos": pos, "t": t, **({"mp": mp} if mp else {})})
     out = {"about": "Stock tire sizes from Michelin fitment and the Dunlop tire finder; WPS tires matched by size and tire type.",
            "types": TYPE_LABEL, "classTypes": CLASS_TYPES, "rules": rules,
            "bikes": {str(v): i for v, i in by_vid.items()}, "tires": tires}

@@ -562,7 +562,7 @@ async function loadSpecials(x){
     }
   } catch(e){ console.warn("tires", e); }
   try {
-    if (!BAT) BAT = await getJSON("data/bat/_items.json" + DV());
+    if (!BAT) BAT = await getJSON("data/bat/battery-items.json" + DV());
     if (!BAT) { g[GB].err = true; throw new Error("battery list did not load"); }
     const f = BAT.makes[x[2]];
     if (f && !BATMK[x[2]]) { const got = await getJSON("data/bat/" + f + DV()); if (got) BATMK[x[2]] = got; else { g[GB].err = true; throw new Error("battery fitment did not load"); } }  // a failed load is retried next time

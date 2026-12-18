@@ -264,7 +264,8 @@ def build_batteries(rows, vehicles):
     rows_out = {s: {"s": s, "b": live[s]["b"], "n": live[s]["n"], "p": live[s].get("p", ""), "lp": live[s].get("lp"),
                     "q": live[s].get("q", 0), "st": live[s].get("st", ""), "img": live[s].get("img", ""),
                     "k": kind.get(s, ""), "c": sorted(sku_codes[s])} for s in used}
-    (bdir / "_items.json").write_text(json.dumps({"about": "Battery items by Yuasa code. Fitment from the Yuasa 2026 guide plus WPS fitment; 'y' on a bike = taken from that earlier model year, confirm before ordering.",
+    (bdir / "_items.json").unlink(missing_ok=True)  # GitHub Pages hides files whose names start with "_", so the site never served it
+    (bdir / "battery-items.json").write_text(json.dumps({"about": "Battery items by Yuasa code. Fitment from the Yuasa 2026 guide plus WPS fitment; 'y' on a bike = taken from that earlier model year, confirm before ordering.",
         "makes": files, "codes": code_skus, "items": rows_out}, separators=(",", ":")))
     old = DATA / "batteries.json"
     if old.exists(): old.unlink()

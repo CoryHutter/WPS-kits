@@ -55,6 +55,12 @@
   footer { font-size:12px; color:var(--mute); padding:18px 0 34px; line-height:1.6; }
   .thanks { padding:46px 0 40px; }
   .thanks h2 { border:0; padding:0; margin:0 0 10px; font-size:26px; }
+  .cgmode .item:not(.on) { display:none; }
+  .cgnav { position:sticky; top:0; z-index:5; display:flex; gap:8px; overflow-x:auto; padding:12px 0; background:#fff; border-bottom:1px solid var(--line); }
+  .cgnav button { flex:none; font:inherit; font-size:15px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:10px 14px; border:2px solid #0e0e0e; background:#fff; color:#0e0e0e; border-radius:999px; cursor:pointer; }
+  .cgnav button small { font-weight:600; opacity:.7; }
+  .cgnav button[aria-pressed="true"] { background:#0e0e0e; color:#fff; }
+  .cgh { font-size:24px; line-height:1.2; margin:18px 0 0; text-align:center; }
 </style>
 </head>
 <body>
@@ -91,7 +97,10 @@ const P = {
   bd: Object.fromEntries((Q.get("bd") || "").split(",").map(x => { const i = x.lastIndexOf(":"); return i > 0 ? [String(x.slice(0, i)).toLowerCase().replace(/[^a-z0-9]/g, ""), Math.max(0, Math.min(90, parseFloat(x.slice(i + 1)) || 0))] : null; }).filter(Boolean)),
   // set prices for single parts (tires and batteries priced from the dealer's cost)
   sp: Object.fromEntries((Q.get("sp") || "").split(",").map(x => { const i = x.lastIndexOf(":"); const v = parseFloat(x.slice(i + 1)); return i > 0 && v > 0 ? [x.slice(0, i).toUpperCase().replace(/[^A-Z0-9]/g, ""), v] : null; }).filter(Boolean)),
-  offer: (Q.get("o") || "").slice(0, 160)
+  offer: (Q.get("o") || "").slice(0, 160),
+  // Shop by category: "Exhausts~sku,sku|Windshields~sku,..."; t = the category the customer tapped
+  cg: (Q.get("cg") || "").split("|").map(x => { const i = x.indexOf("~"); return i > 0 ? { n:x.slice(0, i).trim(), s:x.slice(i + 1).split(",").filter(Boolean) } : null; }).filter(c => c && c.s.length),
+  t: Q.get("t") || ""
 };
 const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const money = n => "$" + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -110,6 +119,7 @@ const LOG_URL = "";
 // Google Apps Script that emails the dealer directly (no FormSubmit activation). Empty = use FormSubmit.
 const SEND_URL = "";
 // Offer end date (x=YYYY-MM-DD): show it, and after it passes go back to MSRP pricing.
+if (P.cg.length) P.skus = [...new Set(P.cg.flatMap(c => c.s))];
 P.end = /^\d{4}-\d{2}-\d{2}$/.test(Q.get("x") || "") ? Q.get("x") : "";
 P.endTxt = P.end ? new Date(P.end + "T12:00:00").toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric" }) : "";
 P.expired = P.end && new Date().toLocaleDateString("en-CA") > P.end;
@@ -149,8 +159,9 @@ async function load(){
   const items = P.skus.map(s => found[s] || { s, n: "Part # " + s });
   const pre = new Set(P.pre.length ? P.pre : []);
   $("body").innerHTML = `
-  <form id="f" method="POST" action="https://formsubmit.co/${esc(P.email)}">
-    <h2>Pick your parts <span id="count"></span></h2>
+  <form id="f" method="POST" action="https://formsubmit.co/${esc(P.email)}"${P.cg.length ? ' class="cgmode"' : ""}>
+    <h2>${P.cg.length ? "Your picks" : "Pick your parts"} <span id="count"></span></h2>
+    ${P.cg.length ? '<p class="note" id="cgEmpty">Tap Reserve on the parts you want above. They show up here.</p>' : ""}
     ${items.map(it => `<label data-p="${priceOf(it) ? (priceOf(it).map ? priceOf(it).msrp : priceOf(it).price) : ""}" data-m="${priceOf(it) && priceOf(it).map ? 1 : ""}" class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}" data-price="${esc(priceParts(it).price)}" data-disc="${esc(priceParts(it).disc)}"${pre.has(it.s)?" checked":""}>
       ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
       <span><b>${esc(itemTitle(it))}</b><em>Part # ${esc(it.s)}</em>${priceHTML(it)}</span></label>`).join("")}
@@ -181,7 +192,8 @@ async function load(){
   </form>`;
   const boxes = [...document.querySelectorAll(".item input")];
   const upd = () => {
-    const on = boxes.filter(b => b.checked); $("count").textContent = on.length + " of " + boxes.length + " picked";
+    const on = boxes.filter(b => b.checked); $("count").textContent = P.cg.length ? (on.length ? "(" + on.length + ")" : "") : on.length + " of " + boxes.length + " picked";
+    if ($("cgEmpty")) $("cgEmpty").hidden = on.length > 0;
     boxes.forEach(b => b.closest(".item").classList.toggle("on", b.checked));
     if ($("total")) {
       let t = 0, maps = 0; for (const b of on) { const l = b.closest(".item"); if (l.dataset.p) t += parseFloat(l.dataset.p); if (l.dataset.m) maps++; }
@@ -191,14 +203,26 @@ async function load(){
   };
   boxes.forEach(b => b.onchange = upd); upd();
   // Text-message link (v=1): show the parts like the email first (big photos), then the short form.
-  if (Q.get("v") === "1") {
+  if (Q.get("v") === "1" || P.cg.length) {
     const ds = items.map(it => (priceOf(it) || {}).disc || 0).filter(Boolean), dmax = ds.length ? Math.max(...ds) : 0;
     const ban = P.prices && dmax ? `<div class="showban">Save ${new Set(ds).size > 1 ? "up to " : ""}${dmax}% off MSRP${P.end && !P.expired ? `<small>Offer ends ${esc(P.endTxt)}</small>` : ""}</div>` : "";
     const card = it => { const pr = P.prices && priceOf(it); return `<div class="scard">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<h3>${esc(itemTitle(it))}</h3>${
       !pr ? "" : pr.map ? `<div class="now">${money(pr.msrp)}</div><div class="mapnote">MSRP · Ask for your price</div>` : pr.disc ? `<div class="msrp">MSRP ${money(pr.msrp)}</div><div class="now">${money(pr.price)}<span class="off">${pr.disc}% OFF</span></div>` : `<div class="now">${money(pr.msrp)}</div>`
     }<div class="pn">Part # ${esc(it.s)}</div><button type="button" class="rbtn" data-res="${esc(it.s)}">${P.prices ? "Reserve this part" : "Request a quote"}</button></div>`; };
     const sc = document.createElement("section"); sc.className = "show";
-    sc.innerHTML = ban + items.map(card).join("");
+    if (P.cg.length) {
+      const by = Object.fromEntries(items.map(it => [it.s, it]));
+      let cur = P.cg.find(c => c.n.toLowerCase() === P.t.toLowerCase()) ? P.t : P.cg[0].n;
+      const draw = () => {
+        const c = P.cg.find(x => x.n.toLowerCase() === cur.toLowerCase());
+        sc.innerHTML = ban + `<nav class="cgnav">${P.cg.map(x => `<button type="button" data-cg="${esc(x.n)}" aria-pressed="${x.n === c.n}">${esc(x.n)} <small>${x.s.length}</small></button>`).join("")}</nav>`
+          + `<h2 class="cgh">${esc(c.n)} that fit your ${esc(P.bike)}</h2>` + c.s.map(s => by[s]).filter(Boolean).map(card).join("");
+        sc.querySelectorAll("[data-cg]").forEach(b => b.onclick = () => { cur = b.dataset.cg; draw(); sc.scrollIntoView(); });
+        sc.querySelectorAll("[data-res]").forEach(bt => bt.onclick = () => { const b = boxes.find(x => x.value === bt.dataset.res); if (!b) return; b.checked = !b.checked; upd(); sync(); barUpd(); });
+        sync();
+      };
+      sc._draw = draw;
+    } else sc.innerHTML = ban + items.map(card).join("");
     $("body").prepend(sc);
     const sync = () => sc.querySelectorAll("[data-res]").forEach(bt => { const on = boxes.some(b => b.value === bt.dataset.res && b.checked); bt.classList.toggle("on", on); bt.textContent = on ? "✓ Added to your request" : (P.prices ? "Reserve this part" : "Request a quote"); });
     sc.querySelectorAll("[data-res]").forEach(bt => bt.onclick = () => { const b = boxes.find(x => x.value === bt.dataset.res); if (!b) return; b.checked = !b.checked; upd(); sync(); });
@@ -208,6 +232,7 @@ async function load(){
     addEventListener("scroll", barUpd, { passive: true });
     boxes.forEach(b => b.addEventListener("change", () => { sync(); barUpd(); })); sync();
     sc.querySelectorAll("[data-res]").forEach(bt => bt.addEventListener("click", barUpd));
+    if (sc._draw) sc._draw();
   }
   const back = new URL(location.href); back.search = new URLSearchParams({ thanks: 1, d: P.dealer, p: P.phone, a: P.addr, c: P.color.slice(1), pr: P.prices ? "1" : "0" }).toString();
   $("next").value = back.toString();

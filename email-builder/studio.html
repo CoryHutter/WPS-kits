@@ -284,6 +284,9 @@
   .keyrow .in { flex:1; font-size:16px; }
   .keyst { font-size:13px; margin-top:6px; color:var(--steel); }
   .keyst.ok { color:var(--go); font-weight:600; } .keyst.bad { color:var(--warn); font-weight:600; }
+  .prow.set .pair { display:flex; gap:2px; }
+  .prow.set .pair img { width:27px; height:48px; object-fit:contain; }
+  .glbl.sub { font-size:12px; opacity:.75; }
 </style>
 </head>
 <body>
@@ -493,6 +496,18 @@ function usedDiscs(){ const ds = new Set(); for (const it of S.board) { if (it.g
 
 /* ============ tires & battery (toggles that work like brands) ============ */
 const DV = () => "?v=" + encodeURIComponent((typeof META !== "undefined" && META && META.updated) || "");
+// Tire brands are listed in this order; everything else comes after
+const TIRE_ORDER = ["DUNLOP", "MICHELIN", "BRIDGESTONE"], tBrand = it => { const i = TIRE_ORDER.indexOf(it.b); return i < 0 ? 9 : i; };
+// Front + rear of the same tire line (and same wall color) make a set
+function tireSets(list){
+  const ww = it => /W\/W|WHITE ?WALL|WWW/i.test(it.n + " " + (it.p || "")), used = new Set(), sets = [];
+  const rears = list.filter(it => it.side === "R");
+  for (const f of list.filter(it => it.side === "F")) {
+    const r = rears.find(it => !used.has(it.s) && it.b === f.b && it.p && it.p === f.p && ww(it) === ww(f));
+    if (r) { used.add(r.s); sets.push([f, r]); }
+  }
+  return sets;
+}
 const GT = "@TIRES", GB = "@BATTERY", isG = b => b === GT || b === GB;
 BRAND_NAMES[GT] = "Tires"; BRAND_NAMES[GB] = "Battery";
 let TIRES = null, BAT = null; const BATMK = {};
@@ -536,7 +551,7 @@ async function loadSpecials(x){
       const dlLoose = (rule.dl || []).map(d => d.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(d => d.length > 2);
       const hit = t => { if (!dl.length || t.b !== "DUNLOP") return 0; const h = ((t.p || "") + " " + (t.n || "")).toUpperCase();
         return dl.some(rx => rx.test(h)) ? 2 : dlLoose.some(d => h.replace(/[^A-Z0-9]/g, "").includes(d)) ? 1 : 0; };
-      items.sort((a, b) => (a.side > b.side ? 1 : a.side < b.side ? -1 : 0) || hit(b) - hit(a) || rank(a.t) - rank(b.t) || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || (b.b === "SHINKO") - (a.b === "SHINKO") || parseFloat(b.lp) - parseFloat(a.lp));
+      items.sort((a, b) => (a.side > b.side ? 1 : a.side < b.side ? -1 : 0) || tBrand(a) - tBrand(b) || hit(b) - hit(a) || rank(a.t) - rank(b.t) || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || parseFloat(b.lp) - parseFloat(a.lp));
       S.g[GT] = { items, info:rule };
     }
   } catch(e){ console.warn("tires", e); }
@@ -819,6 +834,15 @@ function rowHTML(it, inB){
         <span><span class="nm">${esc(itemTitle(it))}${tl}</span><span class="meta">${it.g ? esc(brandName(it.b)) + " · " : ""}WPS ${esc(it.s)}${it.st === "NEW" ? " · New" : ""}${it.g || it.v ? "" : uniGroup(it.b) ? " · " + esc(uniGroup(it.b).badge.toLowerCase()) : ""}</span></span>
         <span class="pz">${pr ? (it.g ? gPriceTxt(pr) : pr.map ? money(pr.msrp) + "<s style='text-decoration:none'>MAP</s>" : pr.disc ? money(pr.price) + `<s>${money(pr.msrp)}</s>` : money(pr.msrp)) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? q + " in stock" : q ? "only " + q : "out of stock"}</em>${it.g && pr ? gDealerNote(pr) : ""}</span></label>`;
 }
+function setRowHTML(f, r, inB){
+  const a = priceOf(f), c = priceOf(r), on = inB.has(f.s) && inB.has(r.s), q = Math.min(f.q || 0, r.q || 0);
+  const tl = TIRES ? `<span class="ttype${f.t === "track" ? " track" : ""}">${esc(TIRES.types[f.t] || "")}</span>` : "";
+  const name = (f.p || itemTitle(f)).replace(/\s+(front|rear)\b.*$/i, "").replace(/\s+tire$/i, "");
+  return `<label class="prow set${on ? " on" : ""}"><input type="checkbox" data-set="${esc(f.s)}|${esc(r.s)}"${on ? " checked" : ""}>
+        <span class="pair">${f.img ? `<img src="${esc(f.img)}" alt="" loading="lazy">` : ""}${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy">` : ""}</span>
+        <span><span class="nm">${esc(brandName(f.b))} ${esc(name)} set${tl}</span><span class="meta">Front ${esc(f.s)} + Rear ${esc(r.s)}</span></span>
+        <span class="pz">${a && c ? money(a.price + c.price) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? "both in stock" : "check stock"}</em></span></label>`;
+}
 function renderBrands(){
   const chip = ([b, n]) => isG(b)
     ? `<button class="chip grp${n ? "" : " nodata"}" type="button" data-b="${esc(b)}" aria-pressed="${S.open.has(b)}">${esc(brandName(b))}<small>${n || "–"}</small></button>`
@@ -833,7 +857,11 @@ function renderBrands(){
     let rows;
     if (isG(b) && !all.length) rows = `<div class="none">${b === GT ? "We don't have the stock tire sizes for this bike yet. Search for a tire by size below, like 120/70ZR17." : "No battery match for this bike yet. Search for a battery below, like YTZ10S."}</div>`;
     else if (!list.length) rows = `<div class="none">No in-stock parts. Uncheck "Show in-stock parts only" to see all ${all.length}.</div>`;
-    else if (b === GT) rows = ["F", "R"].map(sd => { const l = list.filter(it => it.side === sd); return l.length ? `<div class="glbl">${sd === "F" ? "Front" : "Rear"}</div>` + l.map(it => rowHTML(it, inB)).join("") : ""; }).join("");
+    else if (b === GT) {
+      const sets = tireSets(list);
+      rows = (sets.length ? `<div class="glbl">Sets · front + rear</div>` + sets.map(([f, r]) => setRowHTML(f, r, inB)).join("") + `<div class="glbl">Single tires</div>` : "")
+        + ["F", "R"].map(sd => { const l = list.filter(it => it.side === sd); return l.length ? `<div class="glbl sub">${sd === "F" ? "Front" : "Rear"}</div>` + l.map(it => rowHTML(it, inB)).join("") : ""; }).join("");
+    }
     else rows = list.map(it => rowHTML(it, inB)).join("");
     return `<section class="bsec" data-b="${esc(b)}"><div class="bsec-h"><h3>${esc(brandName(b))}</h3><span class="cnt">${picked} of ${all.length} checked</span><span class="sp"></span>
       <label class="sr" for="bp-${esc(norm(b))}">Price</label>${priceSelect(b)}
@@ -846,6 +874,11 @@ function renderBrands(){
     const sb = cb.closest(".bsec").dataset.b;
     const it = isG(sb) ? S.g[sb].items.find(x => x.s === cb.dataset.s) : byS[cb.dataset.s]; if (!it) return;
     if (cb.checked) { if (!S.board.some(x => x.s === it.s)) S.board.push(it); } else S.board = S.board.filter(x => x.s !== it.s);
+    render();
+  });
+  $("brandSecs").querySelectorAll("input[data-set]").forEach(cb => cb.onchange = () => {
+    const [fs, rs] = cb.dataset.set.split("|"), G = S.g[GT].items, pair = [G.find(x => x.s === fs), G.find(x => x.s === rs)].filter(Boolean);
+    if (cb.checked) pair.forEach(it => { if (!S.board.some(x => x.s === it.s)) S.board.push(it); }); else S.board = S.board.filter(x => x.s !== fs && x.s !== rs);
     render();
   });
   $("brandSecs").querySelectorAll("[data-none]").forEach(bt => bt.onclick = () => { const b = bt.dataset.none; S.board = S.board.filter(it => isG(b) ? it.g !== b : (it.b !== b || it.g)); render(); });

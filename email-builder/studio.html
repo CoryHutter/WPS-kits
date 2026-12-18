@@ -530,7 +530,12 @@ async function loadSpecials(x){
       const rule = TIRES.rules[ri], ok = TIRES.classTypes[rule.cls] || [], rank = t => ok.indexOf(t);
       const items = TIRES.tires.filter(t => ok.includes(t.t) && ((t.z === rule.f && t.pos !== "R") || (t.z === rule.r && t.pos !== "F")))
         .map(t => Object.assign({}, t, { g:GT, side: t.z === rule.f && t.pos !== "R" ? "F" : "R" }));
-      items.sort((a, b) => (a.side > b.side ? 1 : a.side < b.side ? -1 : 0) || rank(a.t) - rank(b.t) || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || (b.b === "SHINKO") - (a.b === "SHINKO") || parseFloat(b.lp) - parseFloat(a.lp));
+      // Tire lines Dunlop recommends (or fits at the factory) for this bike go first
+      const dl = (rule.dl || []).filter(d => d.length > 2).map(d => new RegExp("(^|[^A-Z0-9])" + d.toUpperCase().replace(/[^A-Z0-9]+/g, "[^A-Z0-9]*") + "($|[^A-Z0-9])"));
+      const dlLoose = (rule.dl || []).map(d => d.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(d => d.length > 2);
+      const hit = t => { if (!dl.length || t.b !== "DUNLOP") return 0; const h = ((t.p || "") + " " + (t.n || "")).toUpperCase();
+        return dl.some(rx => rx.test(h)) ? 2 : dlLoose.some(d => h.replace(/[^A-Z0-9]/g, "").includes(d)) ? 1 : 0; };
+      items.sort((a, b) => (a.side > b.side ? 1 : a.side < b.side ? -1 : 0) || hit(b) - hit(a) || rank(a.t) - rank(b.t) || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || (b.b === "SHINKO") - (a.b === "SHINKO") || parseFloat(b.lp) - parseFloat(a.lp));
       S.g[GT] = { items, info:rule };
     }
   } catch(e){ console.warn("tires", e); }

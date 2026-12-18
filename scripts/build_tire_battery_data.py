@@ -2,6 +2,7 @@
 
 Inputs
   email-builder/data/stock-tire-sizes.json   stock front/rear sizes per bike (from Michelin fitment)
+  email-builder/data/dunlop-fitment.json     stock sizes + Dunlop's recommended/original tires, 2017+ bikes (Dunlop tire finder)
   email-builder/data/vehicles.json + sku/    WPS bikes and the whole WPS catalog (nightly refresh)
   scripts/battery-finder-source.json         Yuasa 2026 application guide fitment (from the Battery Finder)
 Outputs
@@ -24,16 +25,20 @@ TIRE_TYPES = [
     ("hyper",     r"Q5S|Q5A|SPORTMAX Q5|POWER GP2|POWER 2CT|PILOT POWER 2CT|HYPERSPORT|RACING STREET|\bRS1[0-2]\b|\b003 STEALTH|\b010 APEX|\b006 PODIUM"),
     ("sporttour", r"ROAD ?5|ROAD ?6|PILOT ROAD|ROAD W|ROADSMART|SPORT TOURING|\bT3[1-3]\b|\b009 RAVEN|SE890|JOURNEY"),
     ("sport",     r"POWER ?[56]\b|POWER 6|GPR-?300|ROADSPORT|PILOT STREET|SCORCHER SPORT|\b005 ADVANCE|\b011 VERGE|\b016 VERGE|\b017 PEAK|BT46|D207|D250|K591|SR880"),
+    ("dualsport", r"D60[56]|EN92|K270|\b244\b|TRAIL WING|GP-?1\b|\bT63\b|K60|DUAL ?SPORT|TRAILMAX(?! MISSION| RAID| META)"),
+    ("offroad",   r"GEOMAX|MX3[34]|MX53|MX14|MX12|AT8[12]|EN91|D95[23]|D739|D803|STARCROSS|\bTRACKER\b|MOTOCROSS|\b216MX\b|\b52[05]\b|\b54[06]\b|M5B|M7RR|M12\b|DESERT|\bVE-?3[37]|\bS12\b|OFF-?ROAD|\bMX\b"),
+    ("scooter",   r"SCOOT|K330|D306|SR ?56[0-9]|CITY ?GRIP|CITY ?PRO|\bS83\b"),
     ("adventure", r"MUTANT|TRAILMAX|ANAKEE|ADVENTURE|\bA41\b|AX41|AT41|E80[45]|\b705\b|TRAIL WING|GS-23|WF-920"),
     ("cruiser",   r"COMMANDER|AMERICAN ELITE|ELITE 4|\bD40[1-8]\b|D423|SCORCHER (11|21|31)|BATTLECRUISE|EXEDRA|BATTLEWING|SR ?777|SR ?999|LONG HAUL|\b230 TOUR|SMOKE BOMB|STEALTH-D|SR73[3-5]|SR74[01]|712|ROAD CLASSIC|AE2|RX-01|RS-310"),
 ]
 TYPE_RX = [(k, re.compile(p)) for k, p in TIRE_TYPES]
-TYPE_LABEL = {"hyper": "Hypersport", "sport": "Sport", "sporttour": "Sport touring", "track": "Track only",
+TYPE_LABEL = {"offroad": "Off-road", "dualsport": "Dual sport", "scooter": "Scooter", "hyper": "Hypersport", "sport": "Sport", "sporttour": "Sport touring", "track": "Track only",
               "cruiser": "Cruiser / touring", "adventure": "Adventure"}
 # Which tire types suit each kind of bike, best first. Track tires show only for hypersport bikes, labeled.
 CLASS_TYPES = {"hyper": ["hyper", "sport", "track"], "sport": ["sport", "hyper", "sporttour"],
                "sporttour": ["sporttour", "sport"], "cruiser": ["cruiser"], "bagger": ["cruiser"],
-               "adventure": ["adventure", "sporttour"]}
+               "adventure": ["adventure", "sporttour", "dualsport"], "dualsport": ["dualsport", "adventure", "offroad"],
+               "offroad": ["offroad"], "scooter": ["scooter"]}
 
 SIZE_RX = re.compile(r"(\d{2,3})/(\d{2,3})\s*-?\s*(ZR|R|B|-)?\s*-?\s*(\d{2})\b")
 def size_key(s):
@@ -98,6 +103,8 @@ def build_tires(rows, vehicles):
                     by_vid[vid] = idx
         rule["span"] = y1 - y0
     for r in rules: r.pop("span", None)
+    n_mich = len(by_vid)
+    add_dunlop(rules, by_vid, vehicles)
     sizes = {r["f"] for r in rules} | {r["r"] for r in rules}
     tires, review = [], defaultdict(int)
     for r in rows:
@@ -112,7 +119,7 @@ def build_tires(rows, vehicles):
         pos = "F" if " FRONT" in n or re.search(r"\bF\b", n) else "R" if " REAR" in n or re.search(r"\bR\b", n) else "FR"
         tires.append({"s": r["s"], "b": r["b"], "n": r["n"], "p": r.get("p", ""), "lp": r.get("lp"), "q": r.get("q", 0),
                       "st": r.get("st", ""), "img": r.get("img", ""), "z": k, "pos": pos, "t": t})
-    out = {"about": "Stock tire sizes from Michelin fitment; WPS tires matched by size and tire type.",
+    out = {"about": "Stock tire sizes from Michelin fitment and the Dunlop tire finder; WPS tires matched by size and tire type.",
            "types": TYPE_LABEL, "classTypes": CLASS_TYPES, "rules": rules,
            "bikes": {str(v): i for v, i in by_vid.items()}, "tires": tires}
     (DATA / "tires.json").write_text(json.dumps(out, separators=(",", ":")))
@@ -120,6 +127,51 @@ def build_tires(rows, vehicles):
         "Tire models in the stock sizes that are not tagged with a type (they are left out of the Pitboard):\n" +
         "\n".join(f"{k}  ({n})" for k, n in sorted(review.items())) + "\n")
     return len(by_vid), len(tires), len(review)
+
+# ---------- Dunlop fitment (fills every 2017+ bike that Michelin's list doesn't cover) ----------
+def _n(s): return re.sub(r"[^A-Z0-9]", "", s.upper())
+def _strip(s): return re.sub(r"(ABS|NONABS|SE|SPECIALEDITION)$", "", s)
+
+# A WPS model may only add these trim words to a Dunlop model name (same wheels); anything else must match exactly.
+TRIM_OK = re.compile(r"^(SP|S|LE|PRO|FACTORY|LIMITED|LIMITEDEDITION|SPECIAL|SPECIALEDITION|TRIPLEBLACK|TROPHY|DLX|DELUXE|MIDNIGHT|CARBON|STEALTH|OPTION719\w*|MONSTERENERGY\w*|WORLDGP\w*|60TH\w*|ANNIVERSARY\w*)?$")
+
+MAKE_NAME = {"bmw": "BMW", "cf-moto": "CFMOTO", "csc": "CSC", "ktm": "KTM", "mv-agusta": "MV Agusta"}
+
+def add_dunlop(rules, by_vid, vehicles):
+    f = ROOT / "scripts" / "dunlop-fitment-raw.txt"
+    if not f.exists(): return
+    by_make = defaultdict(list)
+    for line in f.read_text().splitlines():
+        if not line.strip() or line.startswith("#"): continue
+        mk, mo, yr, front, rear, rec, oem = (line.split("^") + [""] * 7)[:7]
+        ys = [int(y) for y in re.findall(r"\d{4}", yr)]; y0, y1 = min(ys), max(ys)
+        fk, rk = size_key(front), size_key(rear)
+        if not fk or not rk: continue
+        cls = next((k for k, rx in TYPE_RX if rx.search(rec.upper())), None)
+        if cls == "track": cls = "hyper"
+        if cls not in CLASS_TYPES: continue
+        code, _, name = mo.partition(" - ")
+        by_make[_n(mk)].append({"y0": y0, "y1": y1, "code": _n(code), "name": _strip(_n(name or code)),
+            "rule": {"f": fk, "r": rk, "fl": front, "rl": rear, "cls": cls, "name": f"{MAKE_NAME.get(mk, mk.title())} {(name or code).strip()}",
+                     "note": "", "src": "Dunlop tire finder", "dl": sorted({x for x in (rec, oem) if x})}})
+    idx_of = {}
+    for vid, y, vmk, model, *_ in vehicles:
+        if vid in by_vid or y < 2017: continue
+        cands = by_make.get(_n(vmk))
+        if not cands: continue
+        wm = _n(model); ws = _strip(wm)
+        best, score, sizes = None, 0, set()
+        for c in cands:
+            if not (c["y0"] <= y <= c["y1"]): continue
+            if ws == c["name"] or wm == c["code"]: sc = 100
+            elif len(c["name"]) >= 3 and ws.startswith(c["name"]) and TRIM_OK.match(ws[len(c["name"]):]): sc = 50 + len(c["name"])
+            else: continue
+            if sc > score: best, score, sizes = c, sc, {(c["rule"]["f"], c["rule"]["r"])}
+            elif sc == score: sizes.add((c["rule"]["f"], c["rule"]["r"]))
+        if not best or len(sizes) > 1: continue   # unsure which one: leave it out rather than guess
+        key = id(best)
+        if key not in idx_of: idx_of[key] = len(rules); rules.append(best["rule"])
+        by_vid[vid] = idx_of[key]
 
 # ---------- batteries ----------
 BAT_MAKE = {"Harley-Davidson": "Harley Davidson"}

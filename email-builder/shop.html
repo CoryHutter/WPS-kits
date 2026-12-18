@@ -569,10 +569,14 @@ function gDealerNote(pr){
   return h;
 }
 
+let SPEC_RUN = 0;
+const getJSON = async u => { for (let i = 0; i < 3; i++) { try { const r = await fetch(u, i ? { cache:"reload" } : undefined); if (r.ok) return await r.json(); } catch(e){} await new Promise(r => setTimeout(r, 600 * (i + 1))); } return null; };
 async function loadSpecials(x){
-  S.g = { [GT]: { items:[], info:null }, [GB]: { items:[], info:null } };
+  const run = ++SPEC_RUN, g = { [GT]: { items:[], info:null }, [GB]: { items:[], info:null } };
+  S.g = g;
   try {
-    if (!TIRES) TIRES = await fetch("data/tires.json" + DV()).then(r => r.json());
+    if (!TIRES) TIRES = await getJSON("data/tires.json" + DV());
+    if (!TIRES) throw new Error("tires.json did not load");
     const ri = TIRES.bikes[String(x[0])];
     if (ri !== undefined) {
       const rule = TIRES.rules[ri], ok = TIRES.classTypes[rule.cls] || [], rank = t => ok.indexOf(t);
@@ -584,13 +588,14 @@ async function loadSpecials(x){
       const hit = t => { if (!dl.length || t.b !== "DUNLOP") return 0; const h = ((t.p || "") + " " + (t.n || "")).toUpperCase();
         return dl.some(rx => rx.test(h)) ? 2 : dlLoose.some(d => h.replace(/[^A-Z0-9]/g, "").includes(d)) ? 1 : 0; };
       items.sort((a, b) => (a.side > b.side ? 1 : a.side < b.side ? -1 : 0) || tBrand(a) - tBrand(b) || hit(b) - hit(a) || rank(a.t) - rank(b.t) || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || parseFloat(b.lp) - parseFloat(a.lp));
-      S.g[GT] = { items, info:rule };
+      g[GT] = { items, info:rule };
     }
   } catch(e){ console.warn("tires", e); }
   try {
-    if (!BAT) BAT = await fetch("data/bat/_items.json" + DV()).then(r => r.json());
+    if (!BAT) BAT = await getJSON("data/bat/_items.json" + DV());
+    if (!BAT) { g[GB].err = true; throw new Error("battery list did not load"); }
     const f = BAT.makes[x[2]];
-    if (f && !BATMK[x[2]]) { const got = await fetch("data/bat/" + f + DV()).then(r => r.ok ? r.json() : null).catch(() => null); if (got) BATMK[x[2]] = got; }  // a failed load is retried next time, not remembered as "no batteries"
+    if (f && !BATMK[x[2]]) { const got = await getJSON("data/bat/" + f + DV()); if (got) BATMK[x[2]] = got; else { g[GB].err = true; throw new Error("battery fitment did not load"); } }  // a failed load is retried next time
     const fit = (BATMK[x[2]] || {})[String(x[0])];
     if (fit) {
       const seen = new Set(), items = [];
@@ -598,9 +603,11 @@ async function loadSpecials(x){
       const lith = it => /LITHIUM|ANTIGRAVITY|FEATHERWEIGHT/i.test(it.n + " " + it.b + " " + (it.p || ""));
       items.sort((a, b) => lith(a) - lith(b) || (b.b === "FIRE POWER") - (a.b === "FIRE POWER") || ((b.q || 0) >= MIN_STOCK) - ((a.q || 0) >= MIN_STOCK) || parseFloat(a.lp) - parseFloat(b.lp));
       for (const it of items) it.lith = lith(it);
-      S.g[GB] = { items, info:{ codes:fit.c, y:fit.y || 0 } };
+      g[GB] = { items, info:{ codes:fit.c, y:fit.y || 0 } };
     }
   } catch(e){ console.warn("battery", e); }
+  if (run !== SPEC_RUN) return false;  // a newer bike was picked while this one loaded
+  return true;
 }
 
 /* your WPS cost, straight from WPS with the store's own key (never leaves this device) */
@@ -770,7 +777,7 @@ async function pickBike(x, keepBoard){
   const fitted = makeCache[x[2]].filter(it => it.v.includes(x[0]));
   const uni = UNI.items.filter(it => !it.v || it.v.includes(x[0])).filter(it => { const g = uniGroup(it.b); return g && (!g.needsFit || it.v); });
   S.fit = fitted.concat(uni).filter(it => parseFloat(it.lp) > 0);
-  await loadSpecials(x);
+  if (!(await loadSpecials(x))) return;
   const brands = new Set(fitted.map(it => it.b));
   $("plMeta").textContent = `${fitted.length.toLocaleString()} parts from ${brands.size} brands fit this bike`;
   S.brandOv = {}; S.open = new Set();
@@ -833,6 +840,7 @@ function autoBrand(b){
   for (const it of rankedBrand(b)) { if (n >= 4) break; if ((it.q || 0) < MIN_STOCK || !it.img) continue; const f = norm(it.p || it.n); if (seen.has(f)) continue; seen.add(f); if (!S.board.some(x => x.s === it.s)) S.board.push(it); n++; }
 }
 function toggleBrand(b){
+  if (isG(b) && S.g && S.g[b] && S.g[b].err && S.bike) { const x = VEH.find(v => v[0] === S.bike.vid); if (x) { toast("Loading again…"); pickBike(x, true); } return; }
   if (S.open.has(b)) { S.open.delete(b); S.board = S.board.filter(it => isG(b) ? it.g !== b : (it.b !== b || it.g)); }
   else { S.open.add(b); autoBrand(b); }
   render();
@@ -877,7 +885,7 @@ function setRowHTML(f, r, inB){
 }
 function renderBrands(){
   const chip = ([b, n]) => isG(b)
-    ? `<button class="chip grp${n ? "" : " nodata"}" type="button" data-b="${esc(b)}" aria-pressed="${S.open.has(b)}">${esc(brandName(b))}<small>${n || "–"}</small></button>`
+    ? `<button class="chip grp${n ? "" : " nodata"}" type="button" data-b="${esc(b)}" aria-pressed="${S.open.has(b)}"${S.g && S.g[b] && S.g[b].err ? ' title="Didn\'t load. Tap to try again."' : ""}>${esc(brandName(b))}<small>${n || (S.g && S.g[b] && S.g[b].err ? "tap to retry" : "–")}</small></button>`
     : `<button class="chip" type="button" data-b="${esc(b)}" aria-pressed="${S.open.has(b)}">${esc(brandName(b))}<small>${n}</small></button>`;
   const gs = S.brands.filter(x => isG(x[0])), bs = S.brands.filter(x => !isG(x[0]));
   $("brandChips").innerHTML = (gs.length ? gs.map(chip).join("") + `<span class="sep"></span>` : "") + (bs.map(chip).join("") || `<span class="hint">No parts in the WPS data fit this bike yet. Use the search below.</span>`);

@@ -88,6 +88,7 @@ def item_row(it, b):
         "q": int(inv.get("total") or 0), "qi": int(inv.get("in_warehouse") or 0),
         "img": img_url(imgs[0] if imgs else None),
         "m": (it.get("supplier_product_id") or "").strip(),  # manufacturer's part # (dealer-side search only)
+        "t": (it.get("product_type") or "").strip(),          # WPS category, e.g. Exhaust, Windshield (Shop by category)
     }
 
 

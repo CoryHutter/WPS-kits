@@ -492,6 +492,7 @@ function priceOf(it){ if (it.g) return gPrice(it); const lp = parseFloat(it.lp);
 function usedDiscs(){ const ds = new Set(); for (const it of S.board) { if (it.g) continue; const p = brandPct(it.b); if (!p.map && p.d && priceOf(it)) ds.add(p.d); } return [...ds]; }
 
 /* ============ tires & battery (toggles that work like brands) ============ */
+const DV = () => "?v=" + encodeURIComponent((typeof META !== "undefined" && META && META.updated) || "");
 const GT = "@TIRES", GB = "@BATTERY", isG = b => b === GT || b === GB;
 BRAND_NAMES[GT] = "Tires"; BRAND_NAMES[GB] = "Battery";
 let TIRES = null, BAT = null; const BATMK = {};
@@ -524,7 +525,7 @@ function gDealerNote(pr){
 async function loadSpecials(x){
   S.g = { [GT]: { items:[], info:null }, [GB]: { items:[], info:null } };
   try {
-    if (!TIRES) TIRES = await fetch("data/tires.json").then(r => r.json());
+    if (!TIRES) TIRES = await fetch("data/tires.json" + DV()).then(r => r.json());
     const ri = TIRES.bikes[String(x[0])];
     if (ri !== undefined) {
       const rule = TIRES.rules[ri], ok = TIRES.classTypes[rule.cls] || [], rank = t => ok.indexOf(t);
@@ -540,9 +541,9 @@ async function loadSpecials(x){
     }
   } catch(e){ console.warn("tires", e); }
   try {
-    if (!BAT) BAT = await fetch("data/bat/_items.json").then(r => r.json());
+    if (!BAT) BAT = await fetch("data/bat/_items.json" + DV()).then(r => r.json());
     const f = BAT.makes[x[2]];
-    if (f && !BATMK[x[2]]) BATMK[x[2]] = await fetch("data/bat/" + f).then(r => r.json()).catch(() => ({}));
+    if (f && !BATMK[x[2]]) { const got = await fetch("data/bat/" + f + DV()).then(r => r.ok ? r.json() : null).catch(() => null); if (got) BATMK[x[2]] = got; }  // a failed load is retried next time, not remembered as "no batteries"
     const fit = (BATMK[x[2]] || {})[String(x[0])];
     if (fit) {
       const seen = new Set(), items = [];
@@ -630,10 +631,10 @@ function autoSubject(){
 
 /* ============ data ============ */
 async function init(){
-  const [v, m] = await Promise.all([fetch("data/vehicles.json").then(r => r.json()), fetch("data/meta.json").then(r => r.json())]);
+  const [v, m] = await Promise.all([fetch("data/vehicles.json" + DV()).then(r => r.json()), fetch("data/meta.json", { cache:"no-store" }).then(r => r.json())]);
   VEH = v; META = m;
   try {
-    const [cfg, data] = await Promise.all([fetch("data/universal-config.json").then(r => r.json()), fetch("data/universal.json").then(r => r.json())]);
+    const [cfg, data] = await Promise.all([fetch("data/universal-config.json" + DV()).then(r => r.json()), fetch("data/universal.json" + DV()).then(r => r.json())]);
     UNI.groups = cfg.groups; UNI.items = data.items.filter(it => uniGroup(it.b));
     for (const g of UNI.groups) BRAND_NAMES[g.key] = g.label;
   } catch(e){}
@@ -717,7 +718,8 @@ async function pickBike(x, keepBoard){
   $("plate").style.setProperty("--plate", COLORS[x[2]] || "var(--signal)");
   $("plate").classList.add("on");
   const file = META.makeFiles[x[2]];
-  if (!makeCache[x[2]]) makeCache[x[2]] = file ? await fetch("data/m/" + file).then(r => r.json()).catch(() => []) : [];
+  if (!makeCache[x[2]]) { const got = file ? await fetch("data/m/" + file + DV()).then(r => r.ok ? r.json() : null).catch(() => null) : []; if (got) makeCache[x[2]] = got; }
+  if (!makeCache[x[2]]) { $("plMeta").textContent = "Couldn't load parts. Check your connection and pick the bike again."; return; }
   const fitted = makeCache[x[2]].filter(it => it.v.includes(x[0]));
   const uni = UNI.items.filter(it => !it.v || it.v.includes(x[0])).filter(it => { const g = uniGroup(it.b); return g && (!g.needsFit || it.v); });
   S.fit = fitted.concat(uni).filter(it => parseFloat(it.lp) > 0);
@@ -882,9 +884,9 @@ function openDrawer(){ $("drawer").classList.add("on"); renderResults(); $("find
 
 /* ============ find parts (fitted + whole WPS catalog) ============ */
 const SKU_CHUNKS = {};
-async function findSku(s){ const k = skuKey(s); if (k.length < 3) return null; const local = (S.g ? S.g[GT].items.concat(S.g[GB].items) : []).concat(S.fit).find(it => skuKey(it.s) === k); if (local) return local; const f = k.slice(0, 3); if (!SKU_CHUNKS[f]) SKU_CHUNKS[f] = fetch("data/sku/" + f + ".json").then(r => r.ok ? r.json() : {}).catch(() => ({})); const row = (await SKU_CHUNKS[f])[k]; return row || null; }
+async function findSku(s){ const k = skuKey(s); if (k.length < 3) return null; const local = (S.g ? S.g[GT].items.concat(S.g[GB].items) : []).concat(S.fit).find(it => skuKey(it.s) === k); if (local) return local; const f = k.slice(0, 3); if (!SKU_CHUNKS[f]) SKU_CHUNKS[f] = fetch("data/sku/" + f + ".json" + DV()).then(r => r.ok ? r.json() : {}).catch(() => ({})); const row = (await SKU_CHUNKS[f])[k]; return row || null; }
 let SEARCH = null;
-function loadSearch(){ if (!SEARCH) SEARCH = fetch("data/search.txt").then(r => r.ok ? r.text() : "").then(txt => { const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t"); return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p:p || "", q:+q || 0, m:m || "" }; it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + (b === "YOSHIMURA" ? " " + itemTitle(it) : "")).toLowerCase(); return it; }); }).catch(() => []); return SEARCH; }
+function loadSearch(){ if (!SEARCH) SEARCH = fetch("data/search.txt" + DV()).then(r => r.ok ? r.text() : "").then(txt => { const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t"); return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p:p || "", q:+q || 0, m:m || "" }; it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + (b === "YOSHIMURA" ? " " + itemTitle(it) : "")).toLowerCase(); return it; }); }).catch(() => []); return SEARCH; }
 let findSeq = 0;
 async function renderResults(){
   const seq = ++findSeq, q = $("findQ").value.trim(), ql = q.toLowerCase(), words = ql.split(/\s+/).filter(w => w.length > 1 || /\d/.test(w));

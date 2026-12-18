@@ -865,7 +865,7 @@ function renderBrands(){
   $("brandSecs").innerHTML = [...S.open].filter(b => S.brands.some(x => x[0] === b)).map(b => {
     const all = rankedBrand(b), list = all.filter(stockOk), picked = all.filter(it => inB.has(it.s)).length;
     let rows;
-    if (isG(b) && !all.length) rows = `<div class="none">${b === GT ? "We don't have the stock tire sizes for this bike yet. Search for a tire by size below, like 120/70ZR17." : "No battery match for this bike yet. Search for a battery below, like YTZ10S."}</div>`;
+    if (isG(b) && !all.length) rows = `<div class="none">${b === GT ? "We don't have the stock tire sizes for this bike yet. Search for a tire by size below, like 120/70ZR17." : "No battery match for this bike yet. Search for a battery below, like YTZ10S."}<small style="display:block;opacity:.55;margin-top:6px">Ref ${S.bike ? S.bike.vid : "-"} · ${b === GT ? (TIRES ? "t" : "no t") : (BAT ? "b" : "no b") + "/" + (S.bike && BATMK[S.bike.make] ? "m" + (BATMK[S.bike.make][String(S.bike.vid)] ? "+" : "0") : "no m")} · ${esc((META && META.updated) || "")}</small></div>`;
     else if (!list.length) rows = `<div class="none">No in-stock parts. Uncheck "Show in-stock parts only" to see all ${all.length}.</div>`;
     else if (b === GT) {
       const sets = tireSets(list);

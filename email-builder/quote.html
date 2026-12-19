@@ -79,6 +79,8 @@
 
 <script src="yoshi.js"></script>
 <script>
+// WPS photos can be 3000px / 6 MB; use WPS's own 500px copy so emails load fast and phones/iPads size them right
+const imgS = u => String(u || "").replace(/^(https?:\/\/cdn\.wpsstatic\.com\/images\/)(?!\d+_max\/|full\/)/, "$1500_max/");
 function refLabel(r){
   r = String(r || "").trim();
   const m = r.match(/^(\d{4})-(\d{2})-(\d{2})\s*(.*)$/);
@@ -169,7 +171,7 @@ async function load(){
     <h2>${P.cg.length ? "Your picks" : "Pick your parts"} <span id="count"></span></h2>
     ${P.cg.length ? '<p class="note" id="cgEmpty">Tap Reserve on the parts you want above. They show up here.</p>' : ""}
     ${items.map(it => `<label data-p="${priceOf(it) ? (priceOf(it).map ? priceOf(it).msrp : priceOf(it).price) : ""}" data-m="${priceOf(it) && priceOf(it).map ? 1 : ""}" class="item${pre.has(it.s)?" on":""}"><input type="checkbox" value="${esc(it.s)}" data-name="${esc(itemTitle(it))}" data-price="${esc(priceParts(it).price)}" data-disc="${esc(priceParts(it).disc)}"${pre.has(it.s)?" checked":""}>
-      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
+      ${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : '<span class="ph"></span>'}
       <span><b>${esc(itemTitle(it))}</b><em>Part # ${esc(it.s)}</em>${priceHTML(it)}</span></label>`).join("")}
     ${P.prices ? '<div id="totalBox" style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 0 4px;font-family:Archivo Narrow,Arial,sans-serif;text-transform:uppercase;font-size:18px;font-weight:700;"><span>Your total</span><span id="total">$0.00</span></div><p class="note" id="totalNote" style="margin-top:4px"></p>' : ""}
     <h2>Your info</h2>
@@ -213,7 +215,7 @@ async function load(){
   if (Q.get("v") === "1" || P.cg.length) {
     const ds = items.map(it => (priceOf(it) || {}).disc || 0).filter(Boolean), dmax = ds.length ? Math.max(...ds) : 0;
     const ban = P.prices && dmax ? `<div class="showban">Save ${new Set(ds).size > 1 ? "up to " : ""}${dmax}% off MSRP${P.end && !P.expired ? `<small>Offer ends ${esc(P.endTxt)}</small>` : ""}</div>` : "";
-    const card = it => { const pr = P.prices && priceOf(it); return `<div class="scard">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<h3>${esc(itemTitle(it))}</h3>${
+    const card = it => { const pr = P.prices && priceOf(it); return `<div class="scard">${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : ""}<h3>${esc(itemTitle(it))}</h3>${
       !pr ? "" : pr.map ? `<div class="now">${money(pr.msrp)}</div><div class="mapnote">MSRP · Ask for your price</div>` : pr.disc ? `<div class="msrp">MSRP ${money(pr.msrp)}</div><div class="now">${money(pr.price)}<span class="off">${pr.disc}% OFF</span></div>` : `<div class="now">${money(pr.msrp)}</div>`
     }<div class="pn">Part # ${esc(it.s)}</div><button type="button" class="rbtn" data-res="${esc(it.s)}">${P.prices ? "Reserve this part" : "Request a quote"}</button></div>`; };
     const sc = document.createElement("section"); sc.className = "show";

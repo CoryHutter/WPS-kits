@@ -447,6 +447,8 @@
 
 <script src="yoshi.js"></script>
 <script>
+// WPS photos can be 3000px / 6 MB; use WPS's own 500px copy so emails load fast and phones/iPads size them right
+const imgS = u => String(u || "").replace(/^(https?:\/\/cdn\.wpsstatic\.com\/images\/)(?!\d+_max\/|full\/)/, "$1500_max/");
 "use strict";
 /* ============ basics ============ */
 const $ = id => document.getElementById(id);
@@ -857,7 +859,7 @@ function rowHTML(it, inB){
   const pr = priceOf(it), q = it.q || 0, on = inB.has(it.s);
   const tl = it.g === GT && TIRES ? `<span class="ttype${it.t === "track" ? " track" : ""}">${esc(TIRES.types[it.t] || "")}</span>` : it.g === GB && it.lith ? `<span class="ttype">Lithium upgrade</span>` : "";
   return `<label class="prow${on ? " on" : ""}"><input type="checkbox" data-s="${esc(it.s)}"${on ? " checked" : ""}>
-        ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : "<span></span>"}
+        ${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : "<span></span>"}
         <span><span class="nm">${esc(itemTitle(it))}${tl}</span><span class="meta">${it.g ? esc(brandName(it.b)) + " · " : ""}WPS ${esc(it.s)}${it.st === "NEW" ? " · New" : ""}${it.g || it.v ? "" : uniGroup(it.b) ? " · " + esc(uniGroup(it.b).badge.toLowerCase()) : ""}</span></span>
         <span class="pz">${pr ? (it.g ? gPriceTxt(pr) : pr.map ? money(pr.msrp) + "<s style='text-decoration:none'>MAP</s>" : pr.disc ? money(pr.price) + `<s>${money(pr.msrp)}</s>` : money(pr.msrp)) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? q + " in stock" : q ? "only " + q : "out of stock"}</em>${it.g && pr ? gDealerNote(pr) : ""}</span></label>`;
 }
@@ -866,7 +868,7 @@ function setRowHTML(f, r, inB){
   const tl = TIRES ? `<span class="ttype${f.t === "track" ? " track" : ""}">${esc(TIRES.types[f.t] || "")}</span>` : "";
   const name = (f.p || itemTitle(f)).replace(/\s+(front|rear)\b.*$/i, "").replace(/\s+tire$/i, "");
   return `<label class="prow set${on ? " on" : ""}"><input type="checkbox" data-set="${esc(f.s)}|${esc(r.s)}"${on ? " checked" : ""}>
-        <span class="pair">${f.img ? `<img src="${esc(f.img)}" alt="" loading="lazy">` : ""}${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy">` : ""}</span>
+        <span class="pair">${f.img ? `<img src="${esc(imgS(f.img))}" alt="" loading="lazy">` : ""}${r.img ? `<img src="${esc(imgS(r.img))}" alt="" loading="lazy">` : ""}</span>
         <span><span class="nm">${esc(brandName(f.b))} ${esc(name)} set${tl}</span><span class="meta">Front ${esc(f.s)} + Rear ${esc(r.s)}</span></span>
         <span class="pz">${a && c ? money(a.price + c.price) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? "both in stock" : "check stock"}</em></span></label>`;
 }
@@ -926,7 +928,7 @@ function renderBoard(){
   const w = $("boardWrap");
   if (!S.board.length) { w.innerHTML = `<div class="empty">No parts yet. Tap a brand above to see its parts, or search for a part.</div>`; const b = $("openDrawer2"); if (b) b.onclick = openDrawer; return; }
   w.innerHTML = `<div class="board">${S.board.map((it, i) => { const pr = priceOf(it); return `<div class="pc">
-    <div class="ph">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}</div>
+    <div class="ph">${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : ""}</div>
     <span class="tag${fits(it) || uniGroup(it.b) ? "" : " rec"}">${esc(it.st === "NEW" ? "New · " + badge(it) : badge(it))}</span>
     <div class="ctl">${i ? `<button type="button" data-up="${i}" aria-label="Move earlier">↑</button>` : ""}<button type="button" data-rm="${i}" aria-label="Remove">✕</button></div>
     <div class="bd"><span class="br">${esc(brandName(it.b))}</span><span class="nm">${esc(itemTitle(it))}</span>
@@ -993,7 +995,7 @@ async function renderResults(){
   } else note = fitHits.length > 40 ? `Showing 40 of ${fitHits.length} parts that fit. Type to narrow it down.` : "";
   if (!list.length) note = q ? `Nothing matches "${q}". Try fewer words, a WPS # or a manufacturer #.` : "No parts in this group fit this bike.";
   $("resNote").textContent = note;
-  $("res").innerHTML = list.map(it => { const pr = priceOf(it); return `<button type="button" class="ri${inB.has(it.s) ? " in-board" : ""}" data-s="${esc(it.s)}"><span class="plus" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span>${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<span class="br">${esc(brandName(it.b))}${fits(it) ? " · Fits" : ""}</span><span class="nm">${esc(itemTitle(it))}${it.sz ? `<small style="display:block;color:var(--mute);font-weight:500">Sizes ${esc(it.sz)}</small>` : ""}</span><span class="pr">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}${(it.szq || it.q || 0) < MIN_STOCK ? ` <small style="color:var(--warn);font-weight:600">${it.q ? "low stock" : "out"}</small>` : ""}</span></button>`; }).join("");
+  $("res").innerHTML = list.map(it => { const pr = priceOf(it); return `<button type="button" class="ri${inB.has(it.s) ? " in-board" : ""}" data-s="${esc(it.s)}"><span class="plus" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span>${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : ""}<span class="br">${esc(brandName(it.b))}${fits(it) ? " · Fits" : ""}</span><span class="nm">${esc(itemTitle(it))}${it.sz ? `<small style="display:block;color:var(--mute);font-weight:500">Sizes ${esc(it.sz)}</small>` : ""}</span><span class="pr">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}${(it.szq || it.q || 0) < MIN_STOCK ? ` <small style="color:var(--warn);font-weight:600">${it.q ? "low stock" : "out"}</small>` : ""}</span></button>`; }).join("");
   const byS = Object.fromEntries(list.map(it => [it.s, it]));
   $("res").querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
     const it = byS[b.dataset.s], i = S.board.findIndex(x => x.s === it.s);
@@ -1022,7 +1024,7 @@ async function quickSearch(){
   qaList = list; qaIdx = list.length ? 0 : -1;
   const inB = new Set(S.board.map(it => it.s));
   box.innerHTML = list.length ? list.map((it, i) => { const pr = priceOf(it), q2 = it.q || 0; return `<button type="button" role="option" data-i="${i}" class="${i === 0 ? "hl" : ""}">
-      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : `<span style="width:52px"></span>`}
+      ${it.img ? `<img src="${esc(imgS(it.img))}" alt="" loading="lazy">` : `<span style="width:52px"></span>`}
       <span class="tx"><b>${esc(itemTitle(it))}</b><small>${esc(brandName(it.b))}${it.sz ? " · Sizes " + esc(it.sz) : " · WPS " + esc(it.s) + (it.m ? " · Mfr " + esc(it.m) : "")}${fits(it) ? " · Fits" : ""}</small></span>
       <span class="pz">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}<em class="${q2 >= MIN_STOCK || it.szq >= MIN_STOCK ? "" : "lo"}">${it.szq ? it.szq + " in stock" : q2 >= MIN_STOCK ? q2 + " in stock" : q2 ? "only " + q2 : "out of stock"}</em></span>
       <span class="ad${inB.has(it.s) ? " on" : ""}" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span></button>`; }).join("")
@@ -1096,7 +1098,7 @@ function emailHTML(){
   const msg = esc(fillText($("msg").value)).replace(/\n/g, "<br>"), offer = $("offerLine").value.trim();
   const card = (it, i) => { const pr = priceOf(it); return `<tr><td align="center" style="padding:${i ? "34px" : "18px"} 0 0;${F}text-align:center;">
 ${i ? `<div style="height:1px;background:#e5e5e5;margin:0 24px 30px;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}
-${it.img ? `<a href="${esc(it.img)}" style="text-decoration:none;"><img src="${esc(it.img)}" alt="${esc(itemTitle(it))}" width="400" style="display:block;width:100%;max-width:400px;height:auto;max-height:320px;object-fit:contain;margin:0 auto;border:0;"></a>` : ""}
+${it.img ? `<a href="${esc(imgS(it.img))}" style="text-decoration:none;"><img src="${esc(imgS(it.img))}" alt="${esc(itemTitle(it))}" width="400" style="display:block;width:100%;max-width:400px;height:auto;max-height:320px;object-fit:contain;margin:0 auto;border:0;"></a>` : ""}
 <div style="padding:16px 20px 0;">
 <div style="font-size:18px;color:#6b7280;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">${esc(brandName(it.b))}</div>
 <div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:16px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;margin-top:8px;">${it.st === "NEW" ? "NEW · " : ""}${esc(uniGroup(it.b) && !it.v ? uniGroup(it.b).badge : fits(it) ? "FITS YOUR " + S.bike.year : "RECOMMENDED")}</div>

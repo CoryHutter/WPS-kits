@@ -498,6 +498,7 @@ function titleCase(s){
 const BRAND_NAMES = { "PSR":"PSR", "NGK":"NGK", "EBC":"EBC", "FMF":"FMF", "DRC":"DRC", "IMS":"IMS", "TBR":"TBR", "KFI":"KFI", "K&N":"K&N", "RFX":"RFX", "GBRAKES":"GBrakes", "PROX":"ProX", "HARDDRIVE":"HardDrive", "STOMPGRIP":"StompGrip", "HIFLOFILTRO":"HiFloFiltro", "HOTBODIES":"Hotbodies", "WORKS":"Works Connection", "TWIN AIR":"Twin Air" };
 const brandName = b => BRAND_NAMES[b] || titleCase(b);
 function itemTitle(it){
+  if (it.sz && SZ_RE.test(it.n || "")) return itemTitle(Object.assign({}, it, { n: String(it.n).replace(SZ_RE, ""), sz: "" }));
   if (it.g) { // tires & batteries: "003 Stealth U-Soft Front 120/70ZR17 58W Radial TL" style, sizes kept upper case
     const raw = String(it.n || "").replace(/^(TIRE|BATTERY)\s+/i, "");
     return titleCase(raw).replace(/\b\d{2,3}\/\d{2,3}[a-z0-9-]*\b|\b\(?\d{2,3}[a-z]\)?(?=\s|$)|\b[a-z]*\d+[a-z0-9-]*\b/gi, m => m.toUpperCase()).replace(/\bTl\b/g, "TL").replace(/\bTt\b/g, "TT");
@@ -975,27 +976,51 @@ function openDrawer(){ $("drawer").classList.add("on"); renderResults(); $("find
 const SKU_CHUNKS = {};
 async function findSku(s){ const k = skuKey(s); if (k.length < 3) return null; const local = (S.g ? S.g[GT].items.concat(S.g[GB].items) : []).concat(S.fit).find(it => skuKey(it.s) === k); if (local) return local; const f = k.slice(0, 3); if (!SKU_CHUNKS[f]) SKU_CHUNKS[f] = fetch("data/sku/" + f + ".json" + DV()).then(r => r.ok ? r.json() : {}).catch(() => ({})); const row = (await SKU_CHUNKS[f])[k]; return row || null; }
 let SEARCH = null;
+/* search helpers: ignore spaces/dashes ("alpine stars s-m 10" finds "ALPINESTARS S-M10") and fold sizes into one row */
+const cmp = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// short pieces typed apart ("s – m 10") are also tried joined ("sm10"); when that joined model name exists, it must match
+const qWords = q => { const raw = q.toLowerCase().split(/\s+/).map(cmp).filter(Boolean), w = raw.filter(x => x.length > 1 || /\d/.test(x)), j = []; let run = [];
+  for (const x of raw.concat("~~~~")) { if (x.length <= 3) run.push(x); else { if (run.length > 1 && /\d/.test(run.join(""))) j.push(run.join("")); run = []; } }
+  w.joined = j; return w; };
+const qHit = (words, txt) => { const c = cmp(txt); return words.every(w => c.includes(w)); };
+const qJoin = (words, list, txtOf) => { if (!words.joined || !words.joined.length) return list; const hit = list.filter(it => words.joined.every(j => cmp(txtOf(it)).includes(j))); return hit.length ? hit : list; };
+const SZ_RE = /\s+(YXS|YS|YM|YL|YXL|XXS|XS|SM|MD|LG|XL|XXL|[2-5]X|[2-5]XL|OS|S\/M|L\/XL|M\/L)$/i;
+const SZ_ORDER = ["YXS","YS","YM","YL","YXL","XXS","XS","SM","S/M","MD","M/L","LG","L/XL","XL","XXL","2X","2XL","3X","3XL","4X","4XL","5X","5XL","OS"];
+const SZ_SHOW = { SM:"S", MD:"M", LG:"L", XXL:"2X", "2XL":"2X", "3XL":"3X", "4XL":"4X", "5XL":"5X" };
+const szOf = it => { const m = String(it.n || "").match(SZ_RE); return m ? m[1].toUpperCase() : ""; };
+function foldSizes(list){ // one row per colorway; keeps the size with the most stock
+  const out = [], byK = {};
+  for (const it of list) {
+    const z = szOf(it); if (!z) { out.push(it); continue; }
+    const k = it.b + "|" + String(it.n).replace(SZ_RE, "").toUpperCase().trim();
+    let f = byK[k]; if (!f) { f = byK[k] = { rep: it, sizes: [], q: 0 }; out.push(f); }
+    if ((it.q || 0) > 0) { f.sizes.push(z); f.q += it.q; }
+    if ((it.q || 0) > (f.rep.q || 0)) f.rep = it;
+  }
+  return out.map(x => { if (!x.rep) return x; const sz = [...new Set(x.sizes)].sort((a, b) => SZ_ORDER.indexOf(a) - SZ_ORDER.indexOf(b)).map(z => SZ_SHOW[z] || z);
+    return Object.assign(x.rep, { sz: sz.join(", "), szq: x.q }); });
+}
 function loadSearch(){ if (!SEARCH) SEARCH = fetch("data/search.txt" + DV()).then(r => r.ok ? r.text() : "").then(txt => { const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t"); return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p:p || "", q:+q || 0, m:m || "" }; it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + (b === "YOSHIMURA" ? " " + itemTitle(it) : "")).toLowerCase(); return it; }); }).catch(() => []); return SEARCH; }
 let findSeq = 0;
 async function renderResults(){
-  const seq = ++findSeq, q = $("findQ").value.trim(), ql = q.toLowerCase(), words = ql.split(/\s+/).filter(w => w.length > 1 || /\d/.test(w));
+  const seq = ++findSeq, q = $("findQ").value.trim(), ql = q.toLowerCase(), words = qWords(q);
   const inB = new Set(S.board.map(it => it.s));
   let list = [], note = "";
   const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + (it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
-  const fitHits = S.fit.filter(it => inGoal(it, S.cat) && (!words.length || words.every(w => hay(it).includes(w)))).sort((a, b) => score(b) - score(a));
+  const fitHits = foldSizes(qJoin(words, S.fit.filter(it => inGoal(it, S.cat) && (!words.length || qHit(words, hay(it)))), hay).sort((a, b) => score(b) - score(a)));
   list = fitHits.slice(0, 40);
   if (words.length && q.length >= 3) {
     const all = await loadSearch(); if (seq !== findSeq) return;
     const fitSet = new Set(S.fit.map(it => it.s)), k = skuKey(q);
-    const extra = all.filter(it => !fitSet.has(it.s) && (words.every(w => it.h.includes(w)) || (it.m && skuKey(it.m) === k)))
-      .sort((a, b) => ((b.m && skuKey(b.m) === k) || skuKey(b.s) === k ? 1e6 : 0) - ((a.m && skuKey(a.m) === k) || skuKey(a.s) === k ? 1e6 : 0) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q).slice(0, 16);
-    const full = (await Promise.all(extra.map(e => findSku(e.s)))).filter(Boolean); if (seq !== findSeq) return;
+    const extra = foldSizes(qJoin(words, all.filter(it => !fitSet.has(it.s) && (qHit(words, it.h) || (it.m && skuKey(it.m) === k))), it => it.h)
+      .sort((a, b) => ((b.m && skuKey(b.m) === k) || skuKey(b.s) === k ? 1e6 : 0) - ((a.m && skuKey(a.m) === k) || skuKey(a.s) === k ? 1e6 : 0) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q)).slice(0, 40);
+    const full = (await Promise.all(extra.map(e => findSku(e.s).then(f => f && (e.sz ? Object.assign(f, { sz: e.sz, szq: e.szq }) : f))))).filter(Boolean); if (seq !== findSeq) return;
     if (full.length) note = `${fitHits.length} fit this bike. ${full.length} more from the whole WPS catalog show as "Recommended."`;
     list = list.slice(0, 24).concat(full);
   } else note = fitHits.length > 40 ? `Showing 40 of ${fitHits.length} parts that fit. Type to narrow it down.` : "";
   if (!list.length) note = q ? `Nothing matches "${q}". Try fewer words, a WPS # or a manufacturer #.` : "No parts in this group fit this bike.";
   $("resNote").textContent = note;
-  $("res").innerHTML = list.map(it => { const pr = priceOf(it); return `<button type="button" class="ri${inB.has(it.s) ? " in-board" : ""}" data-s="${esc(it.s)}"><span class="plus" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span>${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<span class="br">${esc(brandName(it.b))}${fits(it) ? " · Fits" : ""}</span><span class="nm">${esc(itemTitle(it))}</span><span class="pr">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}${(it.q || 0) < MIN_STOCK ? ` <small style="color:var(--warn);font-weight:600">${it.q ? "low stock" : "out"}</small>` : ""}</span></button>`; }).join("");
+  $("res").innerHTML = list.map(it => { const pr = priceOf(it); return `<button type="button" class="ri${inB.has(it.s) ? " in-board" : ""}" data-s="${esc(it.s)}"><span class="plus" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span>${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ""}<span class="br">${esc(brandName(it.b))}${fits(it) ? " · Fits" : ""}</span><span class="nm">${esc(itemTitle(it))}${it.sz ? `<small style="display:block;color:var(--mute);font-weight:500">Sizes ${esc(it.sz)}</small>` : ""}</span><span class="pr">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}${(it.szq || it.q || 0) < MIN_STOCK ? ` <small style="color:var(--warn);font-weight:600">${it.q ? "low stock" : "out"}</small>` : ""}</span></button>`; }).join("");
   const byS = Object.fromEntries(list.map(it => [it.s, it]));
   $("res").querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
     const it = byS[b.dataset.s], i = S.board.findIndex(x => x.s === it.s);
@@ -1008,25 +1033,25 @@ let qaSeq = 0, qaList = [], qaIdx = -1;
 async function quickSearch(){
   const seq = ++qaSeq, q = $("addQ").value.trim(), box = $("addSugg");
   if (q.length < 2) { box.hidden = true; $("addQ").setAttribute("aria-expanded", "false"); return; }
-  const ql = q.toLowerCase(), words = ql.split(/\s+/).filter(w => w.length > 1 || /\d/.test(w)), k = skuKey(q);
+  const ql = q.toLowerCase(), words = qWords(q), k = skuKey(q);
   const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + skuKey(it.s) + " " + (it.m || "") + " " + skuKey(it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
   const exact = it => skuKey(it.s) === k || (it.m && skuKey(it.m) === k);
-  let list = S.fit.filter(it => exact(it) || words.every(w => hay(it).includes(w))).sort((a, b) => exact(b) - exact(a) || score(b) - score(a)).slice(0, 8);
+  let list = foldSizes(qJoin(words, S.fit.filter(it => exact(it) || qHit(words, hay(it))), hay).sort((a, b) => exact(b) - exact(a) || score(b) - score(a))).slice(0, 8);
   box.innerHTML = list.length ? "" : `<div class="msg">Searching…</div>`; box.hidden = false;
   if (q.length >= 3) {
     const all = await loadSearch(); if (seq !== qaSeq) return;
     const have = new Set(list.map(it => it.s)), fitSet = new Set(S.fit.map(it => it.s));
-    const more = all.filter(it => !have.has(it.s) && !fitSet.has(it.s) && (exact(it) || words.every(w => it.h.includes(w))))
-      .sort((a, b) => exact(b) - exact(a) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q).slice(0, Math.max(4, 10 - list.length));
-    const full = (await Promise.all(more.map(e => findSku(e.s)))).filter(Boolean); if (seq !== qaSeq) return;
+    const more = foldSizes(qJoin(words, all.filter(it => !have.has(it.s) && !fitSet.has(it.s) && (exact(it) || qHit(words, it.h))), it => it.h)
+      .sort((a, b) => exact(b) - exact(a) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q)).slice(0, Math.max(12, 30 - list.length));
+    const full = (await Promise.all(more.map(e => findSku(e.s).then(f => f && (e.sz ? Object.assign(f, { sz: e.sz, szq: e.szq }) : f))))).filter(Boolean); if (seq !== qaSeq) return;
     list = list.concat(full).sort((a, b) => exact(b) - exact(a));
   }
   qaList = list; qaIdx = list.length ? 0 : -1;
   const inB = new Set(S.board.map(it => it.s));
   box.innerHTML = list.length ? list.map((it, i) => { const pr = priceOf(it), q2 = it.q || 0; return `<button type="button" role="option" data-i="${i}" class="${i === 0 ? "hl" : ""}">
       ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : `<span style="width:52px"></span>`}
-      <span class="tx"><b>${esc(itemTitle(it))}</b><small>${esc(brandName(it.b))} · WPS ${esc(it.s)}${it.m ? " · Mfr " + esc(it.m) : ""}${fits(it) ? " · Fits" : ""}</small></span>
-      <span class="pz">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}<em class="${q2 >= MIN_STOCK ? "" : "lo"}">${q2 >= MIN_STOCK ? q2 + " in stock" : q2 ? "only " + q2 : "out of stock"}</em></span>
+      <span class="tx"><b>${esc(itemTitle(it))}</b><small>${esc(brandName(it.b))}${it.sz ? " · Sizes " + esc(it.sz) : " · WPS " + esc(it.s) + (it.m ? " · Mfr " + esc(it.m) : "")}${fits(it) ? " · Fits" : ""}</small></span>
+      <span class="pz">${pr ? money(pr.map ? pr.msrp : pr.price) : ""}<em class="${q2 >= MIN_STOCK || it.szq >= MIN_STOCK ? "" : "lo"}">${it.szq ? it.szq + " in stock" : q2 >= MIN_STOCK ? q2 + " in stock" : q2 ? "only " + q2 : "out of stock"}</em></span>
       <span class="ad${inB.has(it.s) ? " on" : ""}" aria-hidden="true">${inB.has(it.s) ? "✓" : "+"}</span></button>`; }).join("")
     : `<div class="msg">Nothing matches "${esc(q)}". Try fewer words, a WPS # or a manufacturer #.</div>`;
   $("addQ").setAttribute("aria-expanded", "true");
@@ -1103,7 +1128,7 @@ ${it.img ? `<a href="${esc(it.img)}" style="text-decoration:none;"><img src="${e
 <div style="padding:16px 20px 0;">
 <div style="font-size:18px;color:#6b7280;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">${esc(brandName(it.b))}</div>
 <div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:16px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;margin-top:8px;">${it.st === "NEW" ? "NEW · " : ""}${esc(uniGroup(it.b) && !it.v ? uniGroup(it.b).badge : fits(it) ? "FITS YOUR " + S.bike.year : "RECOMMENDED")}</div>
-<div style="font-size:34px;font-weight:bold;color:#111827;margin:12px 0 8px;line-height:1.25;">${esc(itemTitle(it))}</div>
+<div style="font-size:34px;font-weight:bold;color:#111827;margin:12px 0 8px;line-height:1.25;">${esc(itemTitle(it))}</div>${it.sz ? `<div style="font-size:22px;color:#4b5563;margin:0 0 8px;">Sizes in stock: ${esc(it.sz)}</div>` : ""}
 ${!pr ? "" : pr.map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(pr.msrp)}</div><div style="font-size:24px;color:#6b7280;margin-top:2px;">MSRP · Ask for your price</div>`
  : pr.disc ? `<div style="font-size:25px;color:#6b7280;text-decoration:line-through;">MSRP ${money(pr.msrp)}</div><div style="font-size:43px;font-weight:900;color:#0e0e0e;margin-top:2px;">${money(pr.price)} <span style="display:inline-block;background:${C};color:#fff;font-size:21px;font-weight:bold;letter-spacing:1px;padding:3px 8px;vertical-align:middle;">${pr.disc}% OFF</span></div>`
  : `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(pr.msrp)}</div>`}
@@ -1234,7 +1259,7 @@ function logOffer(how){
   if (!S.bike || !S.board.length) return;
   const o = getOffers(), end = endInfo();
   o[S.code] = { t:Date.now(), how, n:$("cName").value.trim(), e:$("cEmail").value.trim(), c:$("cCell").value.trim(), bike:bikeName(),
-    end:end ? end.long : "", items:S.board.map(it => { const pr = priceOf(it) || {}; return [it.s, itemTitle(it), pr.price || 0, pr.disc || 0, pr.msrp || 0, pr.map ? 1 : 0]; }) };
+    end:end ? end.long : "", items:S.board.map(it => { const pr = priceOf(it) || {}; return [it.s, itemTitle(it) + (it.sz ? " (sizes " + it.sz + ")" : ""), pr.price || 0, pr.disc || 0, pr.msrp || 0, pr.map ? 1 : 0]; }) };
   const keep = Object.entries(o).sort((a, b) => b[1].t - a[1].t).slice(0, 400);
   store.set("ps_offers", JSON.stringify(Object.fromEntries(keep)));
 }

@@ -62,6 +62,7 @@ function doPost(e) {
         ${partHtml}
         ${line("Estimated total", `<b>${esc(p["Estimated-total"] || "")}</b>`)}
         ${line("Offer ends", esc(p["Offer-ends"] || ""))}
+        ${line("Offer code", esc(p["Offer-code"] || ""))}
       </table>
       <p style="color:#9ca3af;font-size:12px;margin-top:14px">Sent from the ${esc(p.Dealer || "store")} parts email${p["Came-from"] ? " (" + esc(p["Came-from"]) + ")" : ""}.</p></div>`;
 

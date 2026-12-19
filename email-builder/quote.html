@@ -178,6 +178,7 @@ async function load(){
     ${P.end ? `<input type="hidden" name="Offer-ends" value="${esc(P.endTxt)}${P.expired ? " (ended, MSRP shown)" : ""}">` : ""}
     <input type="hidden" name="Next-step" value="Call the customer to confirm stock, give the total with tax, and take payment by phone.">
     <input type="hidden" name="Came-from" value="${esc(refLabel(P.ref))}">
+    ${Q.get("oc") ? `<input type="hidden" name="Offer-code" value="${esc(Q.get("oc").replace(/[^A-Za-z0-9]/g, "").slice(0, 8))}">` : ""}
     <input type="hidden" name="_subject" id="subj">
     <input type="hidden" name="_cc" value="${CC}">
     <input type="hidden" name="_template" value="box">

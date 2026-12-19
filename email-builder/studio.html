@@ -287,6 +287,14 @@
   .prow.set .pair { display:flex; gap:2px; }
   .prow.set .pair img { width:27px; height:48px; object-fit:contain; }
   .glbl.sub { font-size:12px; opacity:.75; }
+  .code-btn { margin-right:8px; }
+  #codeOut { margin-top:12px; font-size:15px; line-height:1.45; }
+  #codeOut .oc { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:10px; }
+  #codeOut .oc b.c { font-family:"Barlow Condensed",sans-serif; font-size:22px; letter-spacing:.06em; }
+  #codeOut table { width:100%; border-collapse:collapse; margin-top:8px; font-size:14px; }
+  #codeOut td { padding:4px 0; border-top:1px solid var(--soft); vertical-align:top; }
+  #codeOut td.r { text-align:right; white-space:nowrap; padding-left:10px; }
+  @media (max-width:640px){ .code-btn { display:none; } }
 </style>
 </head>
 <body>
@@ -294,6 +302,7 @@
   <div class="brand"><i aria-hidden="true"></i>Pitboard <small>Customer email studio</small></div>
   <span class="sp"></span>
   <span class="stamp" id="stamp"></span>
+  <button class="dealer-btn code-btn" id="codeBtn" type="button">Look up a code</button>
   <button class="dealer-btn" id="dealerBtn" type="button"><span class="dot"></span><span id="dealerLbl">Set up your store</span></button>
 </div></header>
 
@@ -413,6 +422,13 @@
 </main>
 <button class="btn primary pv-fab" id="pvFab" type="button">Preview</button>
 
+<dialog id="codeDlg"><div class="dlg">
+  <h3>Look up an offer code</h3>
+  <p>A customer called with the code from their email? Type it here to see what they were offered.</p>
+  <div class="f" style="display:flex;gap:8px;"><input class="in" id="codeIn" autocomplete="off" autocapitalize="characters" placeholder="e.g. KT47" style="text-transform:uppercase;"><button class="btn primary" id="codeGo" type="button">Look up</button></div>
+  <div id="codeOut"></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end;display:flex;"><button class="btn ghost" id="codeClose" type="button">Close</button></div>
+</div></dialog>
 <dialog id="dlg"><form class="dlg" method="dialog" id="dlgForm">
   <h3>Your store</h3>
   <p>Shows on every email. Customer requests go to the store email.</p>
@@ -753,7 +769,7 @@ async function pickBike(x, keepBoard){
   S.brandOv = {}; S.open = new Set();
   const cnt = {}; for (const it of S.fit) cnt[it.b] = (cnt[it.b] || 0) + 1;
   S.brands = [[GT, S.g[GT].items.length], [GB, S.g[GB].items.length]].concat(Object.entries(cnt).sort((a, b) => b[1] - a[1]));
-  if (!keepBoard) S.board = [];
+  if (!keepBoard) { S.board = []; S.code = newCode(); }
   render();
 }
 $("browseBtn").onclick = () => openDrawer();
@@ -1031,7 +1047,7 @@ function quoteParams(forText){
     map:bs.filter(b => brandPct(b).map).join(","), bd:bs.filter(b => !brandPct(b).map).map(b => b + ":" + brandPct(b).d).join(","),
     r:new Date().toLocaleDateString("en-CA") + " " + bikeName(), x:end ? end.iso : "",
     sp:S.board.filter(it => it.g).map(it => { const pr = priceOf(it); return pr ? it.s + ":" + pr.price.toFixed(2) : ""; }).filter(Boolean).join(","),
-    o:$("offerLine").value.trim()
+    o:$("offerLine").value.trim(), oc:S.code
   }).toString() + (forText ? "&v=1" : "");
 }
 // Store address on separate lines: "14354 S Archer Ave, Lockport IL 60441" -> street / "Lockport, IL 60441"
@@ -1071,6 +1087,7 @@ ${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="cente
 <div style="font-size:20px;color:#bdbdbd;margin-top:10px;">${esc(bs.join(" · "))}</div>
 </td></tr>
 <tr><td align="center" style="padding:30px 22px 6px;${F}font-size:30px;color:#1f2937;line-height:1.45;text-align:center;">${esc(greetLine())}<br><br>${msg}</td></tr>
+${codeRow()}
 ${offer ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#0e0e0e;border-top:4px solid #ffcc00;padding:18px 18px;text-align:center;${F}font-size:30px;font-weight:900;color:#ffffff;line-height:1.25;">${esc(offer)}</td></tr></table></td></tr>` : ""}
 ${dt ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#ffcc00;padding:18px 18px;text-align:center;${F}font-size:34px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">Save ${esc(dt)} off MSRP${end ? `<div style="font-size:21px;font-weight:bold;letter-spacing:1.5px;margin-top:8px;">Offer ends ${esc(end.long)}</div>` : ""}</td></tr></table></td></tr>` : ""}
 <tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${S.board.map(card).join("")}</table></td></tr>
@@ -1081,15 +1098,46 @@ ${d.p ? `<table role="presentation" align="center" width="100%" cellpadding="0" 
 <div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
-<span style="font-size:23px;font-weight:bold;color:#4b5563;">${dn}</span><br>${addrHTML(d.a)}${d.p ? "<br>" + dp : ""}<br><br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
+<span style="font-size:23px;font-weight:bold;color:#4b5563;">${dn}</span><br>${addrHTML(d.a)}${d.p ? "<br>" + dp : ""}<br><br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Offer code ${esc(S.code)}. Prices may change. Availability can change daily.</td></tr>
 </table></td></tr></table>`;
 }
-function smsText(){
+function smsText(){ const t = smsText0(); return t ? t + `\nOffer code: ${S.code}` : t; }
+function smsText0(){
   if (!S.bike || !S.board.length || !isEmail(dealer().e)) return "";
   const d = dealer(), dt = offerTxt(), end = endInfo();
   const offer = $("offerLine").value.trim();
   return `${greetLine()} it's ${d.d || "your dealer"}. We picked out parts for your ${bikeName()} that are in stock now${dt ? `, and you save ${dt} off MSRP` : ""}${end ? ` through ${end.short}` : ""}.${offer ? " " + offer.replace(/[.!]?$/, ".") : ""} See them and reserve yours here:\n${quoteParams(true)}${d.p ? `\nQuestions? Call ${d.p}.` : ""}`;
 }
+
+
+/* ============ offer codes ============ */
+// A short code on every email (like KT47). The customer mentions it when they call; the counter looks it up here.
+const OC_L = "ACDEFHJKLMNPRTWXY", OC_D = "23456789";
+const getOffers = () => { try { return JSON.parse(store.get("ps_offers") || "{}"); } catch(e){ return {}; } };
+function newCode(){ const o = getOffers(); let c; do { c = [0, 1].map(() => OC_L[Math.floor(Math.random() * OC_L.length)]).join("") + [0, 1].map(() => OC_D[Math.floor(Math.random() * OC_D.length)]).join(""); } while (o[c]); return c; }
+S.code = newCode();
+function logOffer(how){
+  if (!S.bike || !S.board.length) return;
+  const o = getOffers(), end = endInfo();
+  o[S.code] = { t:Date.now(), how, n:$("cName").value.trim(), e:$("cEmail").value.trim(), c:$("cCell").value.trim(), bike:bikeName(),
+    end:end ? end.long : "", items:S.board.map(it => { const pr = priceOf(it) || {}; return [it.s, itemTitle(it), pr.price || 0, pr.disc || 0, pr.msrp || 0, pr.map ? 1 : 0]; }) };
+  const keep = Object.entries(o).sort((a, b) => b[1].t - a[1].t).slice(0, 400);
+  store.set("ps_offers", JSON.stringify(Object.fromEntries(keep)));
+}
+function codeRow(){ return `<tr><td align="center" style="padding:22px 22px 0;font-family:Arial,Helvetica,sans-serif;text-align:center;"><table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;"><tr><td style="border:2px dashed #9ca3af;border-radius:12px;padding:14px 22px;text-align:center;font-family:Arial,Helvetica,sans-serif;"><div style="font-size:20px;color:#6b7280;">Your offer code</div><div style="font-size:38px;font-weight:bold;letter-spacing:4px;color:#111827;margin-top:2px;">${esc(S.code)}</div><div style="font-size:19px;color:#6b7280;margin-top:4px;">Mention it when you call or stop in.</div></td></tr></table></td></tr>`; }
+function showCode(){
+  const c = $("codeIn").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""), o = getOffers();
+  if (!c) { $("codeOut").innerHTML = ""; return; }
+  const hit = o[c] ? [[c, o[c]]] : Object.entries(o).filter(([k, v]) => (v.n + " " + v.e + " " + v.c).toUpperCase().includes(c)).slice(0, 5);
+  if (!hit.length) { $("codeOut").innerHTML = `<p>No offer found for <b>${esc(c)}</b> on this device. Codes are saved on the device the email was sent from. You can also search the store's Sent mail for the customer's name.</p>`; return; }
+  $("codeOut").innerHTML = hit.map(([k, v]) => { const end = v.end ? (Date.parse(v.end) && Date.parse(v.end) < Date.now() - 864e5 ? `<span style="color:#b5452f">ended ${esc(v.end)}</span>` : `ends ${esc(v.end)}`) : "no end date";
+    return `<div class="oc"><b class="c">${esc(k)}</b> · ${esc(v.n || "Customer")}${v.c ? " · " + esc(v.c) : ""}${v.e ? " · " + esc(v.e) : ""}<br><span class="muted">${esc(v.bike)} · sent ${new Date(v.t).toLocaleDateString()} · offer ${end}</span>
+    <table>${v.items.map(([s, t, pr, d, ms, mp]) => `<tr><td>${esc(t)}<br><span class="muted">WPS ${esc(s)}</span></td><td class="r">${mp ? money(ms) + " MAP" : d ? `<b>${money(pr)}</b><br><span class="muted">${d}% off ${money(ms)}</span>` : money(pr || ms)}</td></tr>`).join("")}</table></div>`; }).join("");
+}
+$("codeBtn").onclick = () => { $("codeIn").value = ""; $("codeOut").innerHTML = ""; $("codeDlg").showModal(); setTimeout(() => $("codeIn").focus(), 50); };
+$("codeGo").onclick = showCode;
+$("codeIn").onkeydown = e => { if (e.key === "Enter") showCode(); };
+$("codeClose").onclick = () => $("codeDlg").close();
 
 /* ============ render ============ */
 let lastFrame = "";
@@ -1189,15 +1237,16 @@ async function copyText(t, ok){ try { await navigator.clipboard.writeText(t); } 
 $("goEmail").onclick = async () => {
   const em = $("cEmail").value.trim();
   if (!isEmail(em)) { $("cEmail").focus(); toast("Add the customer's email first"); return; }
+  logOffer("email");
   const ok = await copyHtml();
   toast(ok ? "Email copied. Paste it into the message, then send." : "Copy didn't work in this browser. Use Copy email.");
   location.href = "mailto:" + encodeURIComponent(em) + "?subject=" + encodeURIComponent($("subj").value);
 };
-$("goText").onclick = e => { if ($("goText").getAttribute("aria-disabled") === "true") { e.preventDefault(); toast(S.board.length ? "Add the store email (top right) to turn on texts" : "Pick a bike and parts first"); } };
-$("cpEmail").onclick = async () => toast((await copyHtml()) ? "Email copied. Paste it into a new message." : "Pick a bike and parts first");
-$("cpText").onclick = () => { const t = smsText(); if (t) copyText(t, "Text copied"); else toast("Add the store email to turn on texts"); };
+$("goText").onclick = e => { if ($("goText").getAttribute("aria-disabled") !== "true") logOffer("text"); if ($("goText").getAttribute("aria-disabled") === "true") { e.preventDefault(); toast(S.board.length ? "Add the store email (top right) to turn on texts" : "Pick a bike and parts first"); } };
+$("cpEmail").onclick = async () => (logOffer("copy"), toast((await copyHtml()) ? "Email copied. Paste it into a new message." : "Pick a bike and parts first"));
+$("cpText").onclick = () => { const t = smsText(); if (t) logOffer("text"); if (t) copyText(t, "Text copied"); else toast("Add the store email to turn on texts"); };
 $("cpSubj").onclick = () => copyText($("subj").value, "Subject copied");
-$("nextCust").onclick = () => { for (const id of ["cName", "cEmail", "cCell"]) $(id).value = ""; render(); $("cName").focus(); toast("Ready for the next customer. Same parts and offer."); };
+$("nextCust").onclick = () => { for (const id of ["cName", "cEmail", "cCell"]) $(id).value = ""; S.code = newCode(); render(); $("cName").focus(); toast("Ready for the next customer. Same parts and offer."); };
 
 /* ============ saved emails ============ */
 const getSaved = () => { try { return JSON.parse(store.get("ps_saved") || "[]"); } catch(e){ return []; } };

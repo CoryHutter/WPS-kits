@@ -52,7 +52,10 @@
   .paynote { margin-top:18px; padding:14px 16px; background:#fff8d6; border-left:6px solid #0e0e0e; font-size:15px; line-height:1.45; color:#1a1a1a; }
   .note { font-size:13px; color:var(--mute); line-height:1.5; margin-top:12px; }
   .err { color:#a3261b; font-weight:600; }
-  footer { font-size:12px; color:var(--mute); padding:18px 0 34px; line-height:1.6; }
+  footer { font-size:12px; color:var(--mute); padding:18px 0 34px; line-height:1.6; text-align:center; }
+  footer .store { font-size:16px; line-height:1.5; color:#4b5563; }
+  footer .store b { font-size:17px; color:#1f2937; }
+  footer p { margin:12px 0 0; }
   .thanks { padding:46px 0 40px; }
   .thanks h2 { border:0; padding:0; margin:0 0 10px; font-size:26px; }
   .cgmode .item:not(.on) { display:none; }
@@ -134,8 +137,11 @@ if (P.prices && P.hadDisc && P.end) $("sub").insertAdjacentHTML("afterend", P.ex
   ? `<p class="endnote">This offer ended ${esc(P.endTxt)}. Prices below are MSRP. Call for current pricing.</p>`
   : `<p class="endnote">Offer ends ${esc(P.endTxt)}</p>`);
 const telA = ph => { const d = String(ph || "").replace(/[^0-9+]/g, ""); return d.length >= 7 ? `<a href="tel:${d}" style="color:inherit;font-weight:700;text-decoration:underline;">${esc(ph)}</a>` : esc(ph); };
-$("foot").innerHTML = [esc(P.dealer), esc(P.addr), P.phone ? telA(P.phone) : ""].filter(Boolean).join(" · ") +
-  "<br>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.";
+// Store address on separate lines: "14354 S Archer Ave, Lockport IL 60441" -> street / "Lockport, IL 60441"
+const addrHTML = a => { a = String(a || "").trim(); if (!a) return ""; const i = a.indexOf(","); if (i < 0) return esc(a);
+  return esc(a.slice(0, i).trim()) + "<br>" + esc(a.slice(i + 1).trim().replace(/^(.*?),?\s+([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/, (m, c, st, z) => `${c}, ${st.toUpperCase()} ${z}`)); };
+$("foot").innerHTML = `<div class="store">${P.dealer ? `<b>${esc(P.dealer)}</b>` : ""}${P.addr ? "<br>" + addrHTML(P.addr) : ""}${P.phone ? "<br>" + telA(P.phone) : ""}</div>` +
+  "<p>Your request goes straight to " + (esc(P.dealer) || "the dealer") + ". Nothing is charged or ordered until you talk with them.</p>";
 
 const titleCase = s => s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Ss|Cf|Sf|Led|Atv|Utv|Hd|Kfi|Yam|Hon|Kaw|Suz|Ktm|Orv)\b/g, m => m.toUpperCase());
 const itemTitle = it => { const y = window.yoshiTitle && yoshiTitle(it); if (y) return y; const n = titleCase(it.n || ""), p = titleCase(it.p || ""); return p && !n.toLowerCase().includes(p.toLowerCase()) ? p + " – " + n : n; };

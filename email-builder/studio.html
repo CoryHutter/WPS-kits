@@ -1109,6 +1109,27 @@ ${!pr ? "" : pr.map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;
 <div style="font-size:21px;color:#6b7280;margin-top:6px;">Part # ${esc(it.s)}</div>
 ${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0;"><tr><td style="background:#222222;border-radius:12px;"><a href="${qUrl(it.s)}" style="display:block;padding:16px 30px;font-size:23px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:12px;${F}">Reserve This Part</a></td></tr></table>` : ""}
 </div></td></tr>`; };
+  // a front + rear of the same tire both picked = one "set" card in the email
+  const units = () => { const pairs = tireSets(S.board.filter(it => it.g === GT && it.side)), inSet = {}; pairs.forEach(pr => { inSet[pr[0].s] = pr; inSet[pr[1].s] = pr; });
+    const out = [], done = new Set(); for (const it of S.board) { if (done.has(it.s)) continue; const pr = inSet[it.s]; if (pr) { pr.forEach(x => done.add(x.s)); out.push(pr); } else out.push([it]); } return out; };
+  const tSize = it => (String(it.n || "").match(/\b\d{2,3}\/\d{2,3}[A-Z]*-?\d{2}\b|\b[A-Z]{1,2}\d{2,3}-\d{2}\b|\b\d{1,2}\.\d{2}-\d{2}\b/i) || [""])[0].toUpperCase();
+  const setCard = (f, r, i) => { const a = priceOf(f) || {}, c = priceOf(r) || {}, map = a.map || c.map, msrp = (a.msrp || 0) + (c.msrp || 0), price = (a.price || a.msrp || 0) + (c.price || c.msrp || 0), off = msrp && price < msrp ? Math.round((1 - price / msrp) * 100) : 0;
+    const name = (f.p || itemTitle(f)).replace(/\s+(front|rear)\b.*$/i, "").replace(/\s+tire$/i, ""), fz = tSize(f), rz = tSize(r);
+    const im = it => it.img ? `<img src="${esc(imgS(it.img))}" alt="${esc(itemTitle(it))}" width="190" style="display:block;width:100%;max-width:190px;height:auto;max-height:280px;object-fit:contain;margin:0 auto;border:0;">` : "";
+    return `<tr><td align="center" style="padding:${i ? "34px" : "18px"} 0 0;${F}text-align:center;">
+${i ? `<div style="height:1px;background:#e5e5e5;margin:0 24px 30px;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto;"><tr><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(f)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">FRONT</div></td><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(r)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">REAR</div></td></tr></table>
+<div style="padding:16px 20px 0;">
+<div style="font-size:18px;color:#6b7280;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">${esc(brandName(f.b))}</div>
+<div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:16px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;margin-top:8px;">FRONT + REAR SET · FITS YOUR ${esc(String(S.bike.year))}</div>
+<div style="font-size:34px;font-weight:bold;color:#111827;margin:12px 0 4px;line-height:1.25;">${esc(titleCase(name))} Set</div>
+${fz || rz ? `<div style="font-size:22px;color:#4b5563;margin:0 0 8px;">${fz ? "Front " + esc(fz) : ""}${fz && rz ? " · " : ""}${rz ? "Rear " + esc(rz) : ""}</div>` : ""}
+${!msrp ? "" : map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:24px;color:#6b7280;margin-top:2px;">MSRP for the pair · Ask for your price</div>`
+ : off ? `<div style="font-size:25px;color:#6b7280;text-decoration:line-through;">MSRP ${money(msrp)}</div><div style="font-size:43px;font-weight:900;color:#0e0e0e;margin-top:2px;">${money(price)} <span style="display:inline-block;background:${C};color:#ffffff;font-size:23px;font-weight:bold;padding:4px 9px;vertical-align:middle;">${off}% OFF</span></div><div style="font-size:21px;color:#6b7280;margin-top:2px;">for the pair</div>`
+ : `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:21px;color:#6b7280;margin-top:2px;">for the pair</div>`}
+<div style="font-size:21px;color:#6b7280;margin-top:6px;">Part #s ${esc(f.s)} + ${esc(r.s)}</div>
+${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0;"><tr><td style="background:#222222;border-radius:12px;"><a href="${qUrl(f.s + "," + r.s)}" style="display:block;padding:16px 30px;font-size:23px;font-weight:bold;color:#ffffff;text-decoration:none;${F}">Reserve This Set</a></td></tr></table>` : ""}
+</div></td></tr>`; };
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;"><tr><td align="center" style="padding:0;">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;background:#ffffff;">
 <tr><td align="center" style="background:#0e0e0e;border-bottom:6px solid ${C};padding:30px 18px 28px;${F}color:#ffffff;text-align:center;">
@@ -1120,7 +1141,7 @@ ${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="cente
 ${codeRow()}
 ${offer ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#0e0e0e;border-top:4px solid #ffcc00;padding:18px 18px;text-align:center;${F}font-size:30px;font-weight:900;color:#ffffff;line-height:1.25;">${esc(offer)}</td></tr></table></td></tr>` : ""}
 ${dt ? `<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#ffcc00;padding:18px 18px;text-align:center;${F}font-size:34px;font-weight:900;color:#0e0e0e;text-transform:uppercase;letter-spacing:.5px;">Save ${esc(dt)} off MSRP${end ? `<div style="font-size:21px;font-weight:bold;letter-spacing:1.5px;margin-top:8px;">Offer ends ${esc(end.long)}</div>` : ""}</td></tr></table></td></tr>` : ""}
-<tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${S.board.map(card).join("")}</table></td></tr>
+<tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${units().map((u, i) => u.length === 2 ? setCard(u[0], u[1], i) : card(u[0], i)).join("")}</table></td></tr>
 <tr><td align="center" style="padding:40px 16px 8px;${F}text-align:center;">
 ${qOK ? `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;margin:0 auto 14px;"><tr><td align="center" style="background:#222222;border-radius:12px;text-align:center;"><a href="${qUrl("")}" style="display:block;padding:22px 12px;${F}font-size:25px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:12px;">Reserve My Accessories</a></td></tr></table>` : ""}
 ${d.p ? `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;margin:0 auto;"><tr><td align="center" style="background:#ffffff;border:2px solid #e5e5e5;border-radius:12px;text-align:center;"><a href="tel:${esc(d.p.replace(/[^0-9+]/g, ""))}" style="display:block;padding:20px 8px;${F}font-size:25px;font-weight:bold;color:#111111;text-decoration:none;border-radius:12px;"><span style="font-weight:normal;">&#9743;</span> Contact Our Parts Department</a></td></tr></table>

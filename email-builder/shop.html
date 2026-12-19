@@ -1064,6 +1064,13 @@ function quoteParams(forText){
     o:$("offerLine").value.trim()
   }).toString() + (S.mode === "cat" ? "&cg=" + encodeURIComponent(catParam()) : "") + (forText ? "&v=1" : "");
 }
+// Store address on separate lines: "14354 S Archer Ave, Lockport IL 60441" -> street / "Lockport, IL 60441"
+function addrHTML(a){
+  a = String(a || "").trim(); if (!a) return "[ADDRESS]";
+  const i = a.indexOf(","); if (i < 0) return esc(a);
+  const street = a.slice(0, i).trim(), rest = a.slice(i + 1).trim().replace(/^(.*?),?\s+([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/, (m, c, st, z) => `${c}, ${st.toUpperCase()} ${z}`);
+  return esc(street) + "<br>" + esc(rest);
+}
 function emailHTML(){
   if (S.mode === "cat") return catEmailHTML();
   if (!S.bike || !S.board.length) return "";
@@ -1105,7 +1112,7 @@ ${d.p ? `<table role="presentation" align="center" width="100%" cellpadding="0" 
 <div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
-${dn} · ${da} · ${dp}<br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
+<span style="font-size:23px;font-weight:bold;color:#4b5563;">${dn}</span><br>${addrHTML(d.a)}${d.p ? "<br>" + dp : ""}<br><br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
 </table></td></tr></table>`;
 }
 function smsText(){
@@ -1193,7 +1200,7 @@ ${d.p ? `<table role="presentation" align="center" width="100%" cellpadding="0" 
 <div style="${F}font-size:25px;color:#6b7280;margin-top:12px;text-align:center;">Pick up in store, or we can ship it to you.</div>
 </td></tr>
 <tr><td align="center" style="background:#f4f4f4;border-top:1px solid #d9d9d9;padding:18px 16px;${F}font-size:21px;color:#9ca3af;line-height:1.5;text-align:center;">
-${dn} · ${da} · ${dp}<br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
+<span style="font-size:23px;font-weight:bold;color:#4b5563;">${dn}</span><br>${addrHTML(d.a)}${d.p ? "<br>" + dp : ""}<br><br>${end ? "Offer ends " + esc(end.long) + ". " : ""}${dt ? "Discounted prices are " + esc(dt) + " off MSRP for this offer. " : ""}Prices may change. Availability can change daily.</td></tr>
 </table></td></tr></table>`;
 }
 

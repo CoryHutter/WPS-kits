@@ -958,6 +958,9 @@ const SZ_RE = /\s+(YXS|YS|YM|YL|YXL|XXS|XS|SM|MD|LG|XL|XXL|[2-5]X|[2-5]XL|OS|S\/
 const SZ_ORDER = ["YXS","YS","YM","YL","YXL","XXS","XS","SM","S/M","MD","M/L","LG","L/XL","XL","XXL","2X","2XL","3X","3XL","4X","4XL","5X","5XL","OS"];
 const SZ_SHOW = { SM:"S", MD:"M", LG:"L", XXL:"2X", "2XL":"2X", "3XL":"3X", "4XL":"4X", "5XL":"5X" };
 const szOf = it => { const m = String(it.n || "").match(SZ_RE); return m ? m[1].toUpperCase() : ""; };
+// a search for helmets shows only helmets: no visors, cheek pads, liners, vents, bags, stickers, shirts…
+const HELMET_ACC = /VISOR|SUN ?SHADE|DROP ?DOWN|PEAK|FACE ?SHIELD|SHIELD (?!HELMET)|LENS|CHEEK|\bPADS?\b|LINER|LINING|CROWN|VENT|BAG|STICKER|DECAL|SCREW|BOLT|HARDWARE|PIVOT|\bKIT\b|MOUTH|NOSE|BREATH|CHIN ?CURTAIN|CURTAIN|SPOILER|BRACKET|MOUNT|CLIP|STRAP|BUCKLE|COVER|CASE|TEE\b|T-SHIRT|SHIRT|HAT\b|BEANIE|HOODIE|GOGGLE|CAMERA|INTERCOM|COMMUNICATION|SPEAKER|HEADSET|CLEANER|WASH|SPRAY|HERO|HOLDER|HOOK|STAND|POSTER|BANNER|SIGN\b|DISPLAY|REPLACEMENT|SPARE|PART\b|ACCESSOR/i;
+const helmetsOnly = (words, list) => words.some(w => w === "helmet" || w === "helmets") ? list.filter(it => /HELMET/i.test(it.n || "") && !HELMET_ACC.test(it.n || "")) : list;
 function foldSizes(list){ // one row per colorway; keeps the size with the most stock
   const out = [], byK = {};
   for (const it of list) {
@@ -968,7 +971,7 @@ function foldSizes(list){ // one row per colorway; keeps the size with the most 
     if ((it.q || 0) > (f.rep.q || 0)) f.rep = it;
   }
   return out.map(x => { if (!x.rep) return x; const sz = [...new Set(x.sizes)].sort((a, b) => SZ_ORDER.indexOf(a) - SZ_ORDER.indexOf(b)).map(z => SZ_SHOW[z] || z);
-    return Object.assign(x.rep, { sz: sz.join(", "), szq: x.q }); });
+    return Object.assign(x.rep, { sz: sz.join(", ") || "none in stock", szq: x.q }); });
 }
 function loadSearch(){ if (!SEARCH) SEARCH = fetch("data/search.txt" + DV()).then(r => r.ok ? r.text() : "").then(txt => { const lines = txt.split("\n"), brands = (lines.shift() || "").split("\t"); return lines.map(l => { const [s, bi, n, p, q, m] = l.split("\t"); const b = brands[+bi] || ""; const it = { s, b, n, p:p || "", q:+q || 0, m:m || "" }; it.h = (s + " " + (m ? m + " " + skuKey(m) + " " : "") + brandName(b) + " " + b + " " + n + " " + (p || "") + (b === "YOSHIMURA" ? " " + itemTitle(it) : "")).toLowerCase(); return it; }); }).catch(() => []); return SEARCH; }
 let findSeq = 0;
@@ -977,12 +980,12 @@ async function renderResults(){
   const inB = new Set(S.board.map(it => it.s));
   let list = [], note = "";
   const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + (it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
-  const fitHits = foldSizes(qJoin(words, S.fit.filter(it => inGoal(it, S.cat) && (!words.length || qHit(words, hay(it)))), hay).sort((a, b) => score(b) - score(a)));
+  const fitHits = foldSizes(helmetsOnly(words, qJoin(words, S.fit.filter(it => inGoal(it, S.cat) && (!words.length || qHit(words, hay(it)))), hay)).sort((a, b) => score(b) - score(a)));
   list = fitHits.slice(0, 40);
   if (words.length && q.length >= 3) {
     const all = await loadSearch(); if (seq !== findSeq) return;
     const fitSet = new Set(S.fit.map(it => it.s)), k = skuKey(q);
-    const extra = foldSizes(qJoin(words, all.filter(it => !fitSet.has(it.s) && (qHit(words, it.h) || (it.m && skuKey(it.m) === k))), it => it.h)
+    const extra = foldSizes(helmetsOnly(words, qJoin(words, all.filter(it => !fitSet.has(it.s) && (qHit(words, it.h) || (it.m && skuKey(it.m) === k))), it => it.h))
       .sort((a, b) => ((b.m && skuKey(b.m) === k) || skuKey(b.s) === k ? 1e6 : 0) - ((a.m && skuKey(a.m) === k) || skuKey(a.s) === k ? 1e6 : 0) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q)).slice(0, 40);
     const full = (await Promise.all(extra.map(e => findSku(e.s).then(f => f && (e.sz ? Object.assign(f, { sz: e.sz, szq: e.szq }) : f))))).filter(Boolean); if (seq !== findSeq) return;
     if (full.length) note = `${fitHits.length} fit this bike. ${full.length} more from the whole WPS catalog show as "Recommended."`;
@@ -1006,12 +1009,12 @@ async function quickSearch(){
   const ql = q.toLowerCase(), words = qWords(q), k = skuKey(q);
   const hay = it => ((it.p || "") + " " + it.n + " " + it.s + " " + skuKey(it.s) + " " + (it.m || "") + " " + skuKey(it.m || "") + " " + brandName(it.b) + " " + itemTitle(it)).toLowerCase();
   const exact = it => skuKey(it.s) === k || (it.m && skuKey(it.m) === k);
-  let list = foldSizes(qJoin(words, S.fit.filter(it => exact(it) || qHit(words, hay(it))), hay).sort((a, b) => exact(b) - exact(a) || score(b) - score(a))).slice(0, 8);
+  let list = foldSizes(helmetsOnly(words, qJoin(words, S.fit.filter(it => exact(it) || qHit(words, hay(it))), hay)).sort((a, b) => exact(b) - exact(a) || score(b) - score(a))).slice(0, 8);
   box.innerHTML = list.length ? "" : `<div class="msg">Searching…</div>`; box.hidden = false;
   if (q.length >= 3) {
     const all = await loadSearch(); if (seq !== qaSeq) return;
     const have = new Set(list.map(it => it.s)), fitSet = new Set(S.fit.map(it => it.s));
-    const more = foldSizes(qJoin(words, all.filter(it => !have.has(it.s) && !fitSet.has(it.s) && (exact(it) || qHit(words, it.h))), it => it.h)
+    const more = foldSizes(helmetsOnly(words, qJoin(words, all.filter(it => !have.has(it.s) && !fitSet.has(it.s) && (exact(it) || qHit(words, it.h))), it => it.h))
       .sort((a, b) => exact(b) - exact(a) || (b.q >= MIN_STOCK) - (a.q >= MIN_STOCK) || b.q - a.q)).slice(0, Math.max(12, 30 - list.length));
     const full = (await Promise.all(more.map(e => findSku(e.s).then(f => f && (e.sz ? Object.assign(f, { sz: e.sz, szq: e.szq }) : f))))).filter(Boolean); if (seq !== qaSeq) return;
     list = list.concat(full).sort((a, b) => exact(b) - exact(a));

@@ -869,7 +869,7 @@ function setRowHTML(f, r, inB){
   const name = (f.p || itemTitle(f)).replace(/\s+(front|rear)\b.*$/i, "").replace(/\s+tire$/i, "");
   return `<label class="prow set${on ? " on" : ""}"><input type="checkbox" data-set="${esc(f.s)}|${esc(r.s)}"${on ? " checked" : ""}>
         <span class="pair">${f.img ? `<img src="${esc(imgS(f.img))}" alt="" loading="lazy">` : ""}${r.img ? `<img src="${esc(imgS(r.img))}" alt="" loading="lazy">` : ""}</span>
-        <span><span class="nm">${esc(brandName(f.b))} ${esc(name)} set${tl}</span><span class="meta">Front ${esc(f.s)} + Rear ${esc(r.s)}</span></span>
+        <span><span class="nm">${esc(brandName(f.b))} ${esc(name)} set${tl}</span><span class="meta">Front ${esc(f.s)}${a ? " " + money(a.price) : ""} + Rear ${esc(r.s)}${c ? " " + money(c.price) : ""}</span></span>
         <span class="pz">${a && c ? money(a.price + c.price) : ""}<em class="${q >= MIN_STOCK ? "" : "lo"}">${q >= MIN_STOCK ? "both in stock" : "check stock"}</em></span></label>`;
 }
 function renderBrands(){
@@ -1115,18 +1115,19 @@ ${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="cente
   const tSize = it => (String(it.n || "").match(/\b\d{2,3}\/\d{2,3}[A-Z]*-?\d{2}\b|\b[A-Z]{1,2}\d{2,3}-\d{2}\b|\b\d{1,2}\.\d{2}-\d{2}\b/i) || [""])[0].toUpperCase();
   const setCard = (f, r, i) => { const a = priceOf(f) || {}, c = priceOf(r) || {}, map = a.map || c.map, msrp = (a.msrp || 0) + (c.msrp || 0), price = (a.price || a.msrp || 0) + (c.price || c.msrp || 0), off = msrp && price < msrp ? Math.round((1 - price / msrp) * 100) : 0;
     const name = (f.p || itemTitle(f)).replace(/\s+(front|rear)\b.*$/i, "").replace(/\s+tire$/i, ""), fz = tSize(f), rz = tSize(r);
+    const one = x => { const v = map ? x.msrp : (x.price || x.msrp); return v ? `<div style="${F}font-size:26px;font-weight:bold;color:#111827;margin-top:2px;">${money(v)}</div>${!map && x.price && x.msrp && x.price < x.msrp ? `<div style="${F}font-size:18px;color:#9ca3af;text-decoration:line-through;">${money(x.msrp)}</div>` : ""}` : ""; };
     const im = it => it.img ? `<img src="${esc(imgS(it.img))}" alt="${esc(itemTitle(it))}" width="190" style="display:block;width:100%;max-width:190px;height:auto;max-height:280px;object-fit:contain;margin:0 auto;border:0;">` : "";
     return `<tr><td align="center" style="padding:${i ? "34px" : "18px"} 0 0;${F}text-align:center;">
 ${i ? `<div style="height:1px;background:#e5e5e5;margin:0 24px 30px;line-height:1px;font-size:1px;">&nbsp;</div>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto;"><tr><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(f)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">FRONT</div></td><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(r)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">REAR</div></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;margin:0 auto;"><tr><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(f)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">FRONT</div>${one(a)}</td><td width="50%" align="center" valign="bottom" style="padding:0 6px;">${im(r)}<div style="${F}font-size:18px;color:#6b7280;font-weight:bold;margin-top:6px;">REAR</div>${one(c)}</td></tr></table>
 <div style="padding:16px 20px 0;">
 <div style="font-size:18px;color:#6b7280;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">${esc(brandName(f.b))}</div>
 <div style="display:inline-block;background:#0e0e0e;color:#fff;font-size:16px;font-weight:bold;letter-spacing:1.5px;padding:5px 9px;margin-top:8px;">FRONT + REAR SET · FITS YOUR ${esc(String(S.bike.year))}</div>
 <div style="font-size:34px;font-weight:bold;color:#111827;margin:12px 0 4px;line-height:1.25;">${esc(titleCase(name))} Set</div>
 ${fz || rz ? `<div style="font-size:22px;color:#4b5563;margin:0 0 8px;">${fz ? "Front " + esc(fz) : ""}${fz && rz ? " · " : ""}${rz ? "Rear " + esc(rz) : ""}</div>` : ""}
-${!msrp ? "" : map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:24px;color:#6b7280;margin-top:2px;">MSRP for the pair · Ask for your price</div>`
- : off ? `<div style="font-size:25px;color:#6b7280;text-decoration:line-through;">MSRP ${money(msrp)}</div><div style="font-size:43px;font-weight:900;color:#0e0e0e;margin-top:2px;">${money(price)} <span style="display:inline-block;background:${C};color:#ffffff;font-size:23px;font-weight:bold;padding:4px 9px;vertical-align:middle;">${off}% OFF</span></div><div style="font-size:21px;color:#6b7280;margin-top:2px;">for the pair</div>`
- : `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:21px;color:#6b7280;margin-top:2px;">for the pair</div>`}
+${!msrp ? "" : map ? `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:24px;color:#6b7280;margin-top:2px;">Set total MSRP · Ask for your price</div>`
+ : off ? `<div style="font-size:25px;color:#6b7280;text-decoration:line-through;">MSRP ${money(msrp)}</div><div style="font-size:43px;font-weight:900;color:#0e0e0e;margin-top:2px;">${money(price)} <span style="display:inline-block;background:${C};color:#ffffff;font-size:23px;font-weight:bold;padding:4px 9px;vertical-align:middle;">${off}% OFF</span></div><div style="font-size:21px;color:#6b7280;margin-top:2px;">set total, front + rear</div>`
+ : `<div style="font-size:39px;font-weight:900;color:#0e0e0e;">${money(msrp)}</div><div style="font-size:21px;color:#6b7280;margin-top:2px;">set total, front + rear</div>`}
 <div style="font-size:21px;color:#6b7280;margin-top:6px;">Part #s ${esc(f.s)} + ${esc(r.s)}</div>
 ${qOK ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0;"><tr><td style="background:#222222;border-radius:12px;"><a href="${qUrl(f.s + "," + r.s)}" style="display:block;padding:16px 30px;font-size:23px;font-weight:bold;color:#ffffff;text-decoration:none;${F}">Reserve This Set</a></td></tr></table>` : ""}
 </div></td></tr>`; };
